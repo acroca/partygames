@@ -170,23 +170,26 @@ export function startPhone(room) {
     const relay = !boss && st.vacant ? button('claim', 'Dirigir yo la partida') : '';
     // El personaje acompaña a su dueño en las pantallas de espera.
     const own = (html) => html.replace(/^<main class="(dark|paper)">/, (m) => m + face(p[5]));
-    if (st.phase === 'play' || st.phase === 'intro') {
+    const missing = GAMES[st.game].min - st.players.filter((q) => q[3]).length, end = st.phase === 'end';
+    const go = (label) => '<button class="go" data-do="start"' + (missing > 0 ? ' disabled' : '') + '>' + (missing > 0 ? (missing === 1 ? 'Falta 1 persona' : 'Faltan ' + missing + ' personas') : label) + '</button>';
+    const begin = () => go('Empezar con ' + plural(st.players.length, 'persona', 'personas'));
+    if (st.phase === 'intro') {
+      return own(dark(st.paused ? 'En pausa' : 'Mira la tele', st.paused ? '' : 'Ahí explica cómo se juega.', boss ? begin() + button('pause', st.paused ? 'Seguir con el vídeo' : 'Pausar el vídeo') + button('skip', 'Quitar el vídeo') : relay));
+    }
+    if (st.phase === 'play') {
       if (boss && options) return dark('Opciones', '', button('pause', st.paused ? 'Seguir jugando' : 'Pausar', 'go') + mute + button('abort', 'Dejar esta partida') + button('options', 'Volver', 'quiet'));
       const more = boss ? button('options', 'Opciones', 'quiet corner') : '';
       const add = (html) => (/^<main class="(dark|paper)/.test(html) ? html.replace(/<\/main>$/, more + '</main>') : html);
       if (st.paused) return add(own(dark('En pausa', boss ? '' : 'Enseguida seguimos.', boss ? button('pause', 'Seguir jugando', 'go') : relay)));
-      if (st.phase === 'intro') return add(own(dark('Mira la tele', 'Ahí explica cómo se juega.', boss ? button('skip', 'Saltar explicación') : '')));
       if (p[4] || pending()) return add(own(dark('Hecho', 'Mira la tele.')));
       return add(own(VIEWS[st.game].phone({ st, id: me.id, before, mine: sent && sent.n === st.n ? sent.d : null, name: (id) => (st.players.filter((q) => q[0] === id)[0] || [])[1] || '' })));
     }
-    const missing = GAMES[st.game].min - st.players.filter((q) => q[3]).length, end = st.phase === 'end';
     if (boss && picking) return '<main class="paper"><h1>Elige juego</h1>' + menu(st.game) + button('pick', 'Volver', 'quiet') + '</main>';
-    const go = (label) => '<button class="go" data-do="start"' + (missing > 0 ? ' disabled' : '') + '>' + (missing > 0 ? (missing === 1 ? 'Falta 1 persona' : 'Faltan ' + missing + ' personas') : label) + '</button>' + button('pick', 'Cambiar de juego');
     if (!end) {
-      return own(dark('Hola, ' + esc(p[1]), 'Este es tu personaje. Mira la tele.', (boss ? go('Empezar con ' + plural(st.players.length, 'persona', 'personas')) : relay) + button('look', 'Cambiar de personaje') + (boss ? mute : button('quit', 'Salir', 'quiet'))));
+      return own(dark('Hola, ' + esc(p[1]), 'Este es tu personaje. Mira la tele.', (boss ? begin() + button('video', 'Ver cómo se juega') + button('pick', 'Cambiar de juego') : relay) + button('look', 'Cambiar de personaje') + (boss ? mute : button('quit', 'Salir', 'quiet'))));
     }
     const won = st.winners.indexOf(me.id) >= 0;
-    return own((won ? paper : dark)(won ? '¡Has ganado!' : 'Fin de la partida', 'Llevas ' + plural(p[2], 'punto', 'puntos') + '.', boss ? go('Otra partida') + button('close', 'Terminar por hoy', 'quiet') : relay));
+    return own((won ? paper : dark)(won ? '¡Has ganado!' : 'Fin de la partida', 'Llevas ' + plural(p[2], 'punto', 'puntos') + '.', boss ? go('Otra partida') + button('pick', 'Cambiar de juego') + button('close', 'Terminar por hoy', 'quiet') : relay));
   }
 
   function render() {
@@ -233,7 +236,7 @@ export function startPhone(room) {
       else if (what === 'close') { if (cmd.getAttribute('data-sure')) send({ t: 'close' }); else { cmd.setAttribute('data-sure', '1'); cmd.textContent = 'Toca otra vez para cerrar la sala'; } }
       else if (what === 'options') { options = options ? 0 : Date.now(); render(); }
       else if (what === 'pause' || what === 'abort') { options = 0; send({ t: what }); render(); }
-      else if (['skip', 'mute', 'look', 'claim'].indexOf(what) >= 0) send({ t: what });
+      else if (['video', 'skip', 'mute', 'look', 'claim'].indexOf(what) >= 0) send({ t: what });
       else if (what === 'share') share(cmd);
     }
   });

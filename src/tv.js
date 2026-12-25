@@ -22,8 +22,8 @@ export function startTv(code) {
   addEventListener('keydown', (e) => {
     const first = !sound.audible();
     wake();
-    // La primera pulsación solo activa el sonido. Después, OK empieza o salta la explicación.
-    if (e.key === 'Enter' && !first && g && !stopped && (R.skipIntro(g, Date.now()) || R.start(g, Date.now()))) { cue(); changed(); }
+    // La primera pulsación solo activa el sonido. Después, OK empieza la partida o quita el vídeo.
+    if (e.key === 'Enter' && !first && g && !stopped && (R.endIntro(g) || R.start(g, Date.now()))) { cue(); changed(); }
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { awake(); if (net) net.nudge(30000); } });
   sound.unlock();
@@ -109,7 +109,8 @@ export function startTv(code) {
     else if (d.t === 'claim') { if (!R.claim(g, id, now)) return; }
     else if (!mine) return;
     else if (d.t === 'start') { if (!R.start(g, now)) return; cue(); }
-    else if (d.t === 'skip') { if (!R.skipIntro(g, now)) return; cue(); }
+    else if (d.t === 'video') { if (!R.explain(g, now)) return; }
+    else if (d.t === 'skip') { if (!R.endIntro(g)) return; }
     else if (d.t === 'game') { if (!R.choose(g, d.game)) return; sound.play('open'); }
     else if (d.t === 'pause') { if (!R.pause(g, now)) return; }
     else if (d.t === 'abort') { if (!R.abort(g)) return; }
@@ -153,7 +154,7 @@ export function startTv(code) {
     if (hurry) sound.play('tick');
   }
   function cue() {
-    const name = g.phase === 'end' ? 'win' : g.phase === 'intro' ? null : VIEWS[g.game].cue(g);
+    const name = g.phase === 'end' ? 'win' : g.phase === 'play' ? VIEWS[g.game].cue(g) : null;
     if (name) sound.play(name);
   }
 

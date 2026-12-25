@@ -71,21 +71,24 @@ async function room(game, speed = fast, lag = 0) {
   return { id, host, tv, phones };
 }
 async function begin(host, tv, game) {
-  await host.click('[data-do=start]');
+  // El vídeo solo sale si se pide.
+  if (game === 'disimula') { await host.click('[data-do=start]'); return; }
+  await host.click('text=Ver cómo se juega');
   await tv.waitForSelector('.intro.' + game); await tv.waitForTimeout(150);
   await tv.waitForFunction(() => document.querySelector('#cap').textContent);
   if (game === 'apuestas') {
     // El vídeo se para con la pausa y sigue después.
     const frame = () => tv.evaluate(() => document.querySelector('.film').innerHTML);
-    await host.click('text=Opciones'); await host.click('text=Pausar'); await tv.waitForSelector('.paused');
+    await host.click('text=Pausar el vídeo'); await tv.waitForSelector('.paused');
     await tv.waitForTimeout(150); const still = await frame(); await tv.waitForTimeout(500);
     assert.ok(await frame() === still, 'el vídeo sigue moviéndose en pausa');
-    await host.click('text=Seguir jugando'); await tv.waitForSelector('#app:not(.paused)');
+    await host.click('text=Seguir con el vídeo'); await tv.waitForSelector('#app:not(.paused)');
     await tv.waitForFunction((old) => document.querySelector('.film').innerHTML !== old, still);
   }
   await snap(tv, game + '-0b-explicacion');
   if (game === 'minoria') await snap(host, 'mc-explicacion');
-  await host.click('text=Saltar explicación');
+  if (game === 'regata') { await host.click('text=Quitar el vídeo'); await tv.waitForSelector('.lobby.regata'); }
+  await host.click('[data-do=start]');
 }
 const each = (list, fn) => Promise.all(list.map(fn));
 
@@ -193,7 +196,7 @@ const PLAY = {
     await phones[1].click('text=Cambiar de juego'); await phones[1].click('[data-game=minoria]');
     await tv.waitForSelector('.lobby.minoria');
     // Dejar a medias una partida devuelve a la sala.
-    await phones[1].click('[data-do=start]'); await phones[1].click('text=Saltar explicación');
+    await phones[1].click('[data-do=start]');
     await tv.waitForSelector('.play .clock');
     await phones[1].click('text=Opciones'); await phones[1].click('text=Dejar esta partida');
     await tv.waitForSelector('.lobby.minoria');

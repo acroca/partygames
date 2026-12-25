@@ -14,8 +14,7 @@ function setup(game, n, random = rnd) {
   for (let i = 0; i < n; i++) R.join(g, 'p' + i, 'J' + i);
   const s = { g, now: 0 };
   assert.equal(R.start(g, 0, random), true);
-  assert.equal(g.phase, 'intro');
-  assert.equal(R.skipIntro(g, 0, random), true);
+  assert.equal(g.phase, 'play');
   s.to = (step) => { assert.equal(R.tick(g, (s.now = g.deadline), random), true); assert.equal(g.step, step); };
   s.act = (id, d) => R.act(g, id, Object.assign({ n: g.serial }, d), s.now);
   return s;
@@ -225,7 +224,6 @@ test('sala: nombres repetidos, salidas, bloqueos y mínimos', () => {
   assert.equal(R.start(g, 0, rnd), false);
   R.join(g, 'z', 'Leo'); R.join(g, 'k', 'Kim'); R.drop(g, 'k', undefined, 0);
   assert.equal(R.start(g, 0, rnd), true);
-  assert.equal(R.tick(g, R.INTRO, rnd), true);
   assert.equal(g.r.lives.k, 3, 'un móvil bloqueado sigue jugando');
   R.join(g, 'w', 'Tarde');
   assert.equal(!!g.r.lives.w, false);
@@ -252,20 +250,26 @@ test('«ya ha tocado» solo cuenta durante la votación, no en el resultado', ()
   assert.equal(R.publicState(s.g).players[0][4], 0);
 });
 
-test('la explicación sale una vez por juego y sala, y se puede saltar', () => {
-  const s = setup('minoria', 5); lastLife(s);
-  assert.equal(R.skipIntro(s.g, 0, rnd), false, 'ya en juego, no hay nada que saltar');
-  minoria(s, { p0: 'a', p1: 'b', p2: 'b', p3: 'b' }, 'end');
-  R.start(s.g, 0, rnd); assert.equal(s.g.phase, 'play', 'la revancha empieza directa');
-  s.g.phase = 'end'; R.choose(s.g, 'regata');
-  R.start(s.g, 0, rnd); assert.equal(s.g.phase, 'intro');
-  assert.equal(R.start(s.g, 0, rnd), false);
-  R.quit(s.g, 'p1'); assert.ok(s.g.players.p1);
-  R.join(s.g, 'new', 'Tarde');
-  assert.equal(R.publicState(s.g).x, null);
-  assert.equal(R.tick(s.g, R.INTRO - 1, rnd), false);
-  assert.equal(R.tick(s.g, R.INTRO, rnd), true);
-  assert.equal(s.g.r.teams[0].ids.length + s.g.r.teams[1].ids.length, 6, 'quien llega durante la explicación juega');
+test('el vídeo solo sale si se pide, se puede quitar y no deja la sala a medias', () => {
+  const g = R.newRoom('10001', 'p0', 'regata');
+  for (let i = 0; i < 3; i++) R.join(g, 'p' + i, 'J' + i);
+  assert.equal(R.explain(g, 0), true, 'se puede ver aunque aún falte gente');
+  assert.equal(R.explain(g, 0), false);
+  assert.equal(R.start(g, 0, rnd), false);
+  R.join(g, 'p3', 'Tarde');
+  assert.equal(R.publicState(g).x, null);
+  assert.equal(R.pause(g, 10000), true);
+  assert.equal(R.tick(g, 999999, rnd), false);
+  R.pause(g, 50000);
+  assert.equal(R.tick(g, 50000 + R.INTRO - 10001, rnd), false);
+  assert.equal(R.tick(g, 50000 + R.INTRO - 10000, rnd), true);
+  assert.equal(g.phase, 'lobby', 'al acabar se vuelve a la sala');
+  R.explain(g, 0); assert.equal(R.endIntro(g), true); assert.equal(g.phase, 'lobby');
+  // También se puede empezar sin esperar a que termine.
+  R.explain(g, 0); R.pause(g, 5); assert.equal(R.start(g, 10, rnd), true);
+  assert.deepEqual([g.phase, g.paused], ['play', null]);
+  assert.equal(R.endIntro(g), false); assert.equal(R.explain(g, 0), false);
+  assert.equal(g.r.teams[0].ids.length + g.r.teams[1].ids.length, 4);
 });
 
 test('sala: relevo cuando quien dirige se va, y avisos viejos que no desconectan', () => {

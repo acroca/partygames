@@ -1,4 +1,4 @@
-// «Cómo se juega»: el vídeo que pone la tele la primera vez que se juega a algo en una sala.
+// «Cómo se juega»: el vídeo que pone la tele cuando lo pide quien dirige.
 import { GAMES } from '../room.js';
 import { esc } from '../util.js';
 import { clock, band, say } from './kit.js';

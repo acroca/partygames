@@ -9,7 +9,7 @@ export const GAMES = { minoria, disimula, apuestas, regata };
 export const gameOf = (g) => GAMES[g.game];
 export { list };
 
-// Lo que dura la explicación de cada juego; solo sale la primera vez en cada sala.
+// Lo que dura el vídeo que explica cada juego.
 export const INTRO = 30000;
 // Personajes distintos posibles (ver views/face.js).
 export const LOOKS = 64;
@@ -21,7 +21,7 @@ const idle = (g) => g.phase === 'lobby' || g.phase === 'end';
 export function newRoom(code, owner, game) {
   return {
     code, owner, hostId: owner, game: GAMES[game] ? game : 'minoria', phase: 'lobby', step: 'lobby', serial: 0, deadline: 0, span: 0,
-    paused: null, players: {}, order: [], used: {}, pts: {}, winners: [], why: '', r: null, seen: {}, played: false,
+    paused: null, players: {}, order: [], used: {}, pts: {}, winners: [], why: '', r: null, played: false,
   };
 }
 
@@ -56,7 +56,7 @@ export function drop(g, id, conn, now) {
 }
 
 export function quit(g, id) {
-  if (!g.players[id] || !idle(g)) return;
+  if (!g.players[id] || g.phase === 'play') return;
   delete g.players[id];
   g.order = g.order.filter((x) => x !== id);
   g.winners = g.winners.filter((x) => x !== id);
@@ -78,7 +78,7 @@ export function claim(g, id, now) {
 }
 
 export const online = (g) => list(g).filter((p) => p.online).length;
-export const canStart = (g) => idle(g) && online(g) >= gameOf(g).min;
+export const canStart = (g) => (idle(g) || g.phase === 'intro') && online(g) >= gameOf(g).min;
 
 export function choose(g, game) {
   if (!idle(g) || !GAMES[game]) return false;
@@ -92,19 +92,18 @@ export function start(g, now, rnd = Math.random) {
   if (g.played) list(g).forEach((p) => { if (!p.online && !p.active) quit(g, p.id); });
   list(g).forEach((p) => { p.active = false; });
   g.pts = {}; g.winners = []; g.why = ''; g.paused = null; g.played = true;
-  if (g.seen[g.game]) { launch(g, now, rnd); return true; }
-  g.seen[g.game] = true;
-  g.phase = 'intro'; g.step = 'intro'; g.r = null; g.deadline = now + INTRO; g.span = INTRO; g.serial++;
+  g.phase = 'play';
+  gameOf(g).start(g, now, rnd);
   return true;
 }
 
-function launch(g, now, rnd) { g.phase = 'play'; g.paused = null; gameOf(g).start(g, now, rnd); }
-
-export function skipIntro(g, now, rnd = Math.random) {
-  if (g.phase !== 'intro') return false;
-  launch(g, now, rnd);
+// El vídeo de cómo se juega solo sale si lo pone quien dirige. Al acabar se vuelve a la sala.
+export function explain(g, now) {
+  if (g.phase !== 'lobby') return false;
+  g.phase = 'intro'; g.step = 'intro'; g.deadline = now + INTRO; g.span = INTRO; g.serial++;
   return true;
 }
+export const endIntro = (g) => g.phase === 'intro' && abort(g);
 
 export function pause(g, now) {
   if (idle(g)) return false;
@@ -130,7 +129,7 @@ export function act(g, id, d, now) {
 // Avanza cuando toca. Devuelve true si ha cambiado de paso.
 export function tick(g, now, rnd = Math.random) {
   if (idle(g) || g.paused !== null) return false;
-  if (g.phase === 'intro') return now >= g.deadline && skipIntro(g, now, rnd);
+  if (g.phase === 'intro') return now >= g.deadline && endIntro(g);
   const early = gameOf(g).early(g, now);
   if (now < g.deadline && !early) return false;
   gameOf(g).next(g, now, rnd);
