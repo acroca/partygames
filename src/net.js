@@ -10,14 +10,14 @@ export const BROKERS = LOCAL
   ? { 1: 'ws://' + location.hostname + ':1884/mqtt' }
   : { 1: 'wss://broker.emqx.io:8084/mqtt', 2: 'wss://test.mosquitto.org:8081/mqtt' };
 
-const PREFIX = 'acroca-partygames/1/';
+const PREFIX = 'acroca-partygames/2/';
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const validRoom = (r) => /^\d{5}$/.test(r) && !!BROKERS[r[0]];
 
 export function connect(broker, opts) {
   const { will, onUp, onDown, onMessage } = opts;
-  let client, closed = false, up = false, timer = null, delay = 500;
+  let client, closed = false, up = false, timer = null, delay = 500, last = 0;
 
   function retry() {
     if (closed || timer) return;
@@ -30,14 +30,16 @@ export function connect(broker, opts) {
     const mine = client;
     mine.onConnectionLost = () => { if (mine !== client) return; up = false; if (onDown) onDown(); retry(); };
     mine.onMessageArrived = (m) => {
+      if (mine !== client) return;
+      last = Date.now();
       let data = null;
       try { data = m.payloadString ? JSON.parse(m.payloadString) : null; } catch (e) { return; }
       onMessage(m.destinationName.slice(PREFIX.length), data);
     };
     const o = {
       timeout: 8, keepAliveInterval: 15, cleanSession: true,
-      onSuccess: () => { if (closed) return; up = true; delay = 500; onUp(api); },
-      onFailure: () => { if (onDown) onDown(); retry(); },
+      onSuccess: () => { if (closed || mine !== client) return; up = true; delay = 500; last = Date.now(); onUp(api); },
+      onFailure: () => { if (mine !== client) return; if (onDown) onDown(); retry(); },
     };
     if (will) o.willMessage = msg(will.topic, will.data);
     try { mine.connect(o); } catch (e) { retry(); }
@@ -51,8 +53,15 @@ export function connect(broker, opts) {
     pub(topic, data) { if (up) try { client.send(msg(topic, data)); } catch (e) { /* se reintenta */ } },
     sub(topic) { client.subscribe(PREFIX + topic); },
     isUp: () => up,
-    // Al volver de segundo plano el socket suele estar muerto aunque el navegador no lo sepa.
-    nudge() { if (!up && timer) { clearTimeout(timer); timer = null; delay = 500; open(); } },
+    // Al volver de segundo plano el socket suele estar muerto aunque el navegador no lo sepa:
+    // si hace rato que no llega nada (la tele late cada 4 s), se abre otro sin esperar.
+    nudge(silence = 6000) {
+      if (closed || (up && Date.now() - last < silence)) return;
+      const old = client;
+      client = null; up = false; clearTimeout(timer); timer = null; delay = 500;
+      try { old.disconnect(); } catch (e) { /* ya cerrado */ }
+      open();
+    },
     close() { closed = true; clearTimeout(timer); try { client.disconnect(); } catch (e) { /* ya cerrado */ } },
   };
   open();

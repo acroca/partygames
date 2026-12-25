@@ -2,7 +2,7 @@ import { go, pick, shuffle, award, finish, leaders, isOn } from './kit.js';
 import { SCENES } from './disimula.data.js';
 
 export const ACTING = 7000;
-export const TIMES = { peek: 8000, act: 3000 + ACTING, accuse: 40000, reveal: 11000 };
+export const TIMES = { peek: 10000, act: 3000 + ACTING, accuse: 45000, drum: 4000, reveal: 10000 };
 export const ROUNDS = 4;
 
 export const impostors = (n) => (n <= 6 ? 1 : n <= 12 ? 2 : 3);
@@ -49,12 +49,13 @@ export default {
   next(g, now, rnd) {
     if (g.step === 'peek') go(g, 'act', now, TIMES.act);
     else if (g.step === 'act') go(g, 'accuse', now, TIMES.accuse);
-    else if (g.step === 'accuse') { resolve(g); go(g, 'reveal', now, TIMES.reveal); }
+    else if (g.step === 'accuse') { resolve(g); go(g, 'drum', now, TIMES.drum); }
+    else if (g.step === 'drum') go(g, 'reveal', now, TIMES.reveal);
     else if (g.r.round < ROUNDS) round(g, now, rnd);
     else finish(g, leaders(g), 'Quien más ha engañado o descubierto en ' + ROUNDS + ' rondas.');
   },
   pub: (g) => ({
-    cast: g.r.cast, imp: g.step === 'accuse' || g.step === 'act' ? [] : g.r.imp,
-    scene: g.r.scene, caught: g.r.result ? g.r.result.caught : [], right: g.r.result ? g.r.result.right : [],
+    cast: g.r.cast, imp: g.step === 'peek' || g.step === 'reveal' ? g.r.imp : [],
+    scene: g.r.scene, caught: g.step === 'reveal' ? g.r.result.caught : [], right: g.step === 'reveal' ? g.r.result.right : [],
   }),
 };

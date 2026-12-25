@@ -21,5 +21,10 @@ export const QUESTIONS = [
   ['Vivir sin música', 'Vivir sin pan'], ['Robot mayordomo', 'Coche volador'],
   ['Chocolate negro', 'Chocolate blanco'], ['Un mosquito', 'Un grifo que gotea'],
   ['Susurrar siempre', 'Gritar siempre'], ['Ser el primero', 'Ser el último'],
+  ['Tener tres piernas', 'Tener tres brazos'], ['Dragón', 'Unicornio'], ['Vivir en un árbol', 'Vivir en un barco'],
+  ['Comer solo sopa', 'Comer solo bocadillos'], ['Nadar en gelatina', 'Nadar en natillas'], ['Papá Noel', 'Reyes Magos'],
+  ['Pelo hasta los pies', 'Uñas de un metro'], ['Patinar', 'Esquiar'], ['Pijama todo el día', 'Traje todo el día'],
+  ['Un elefante pequeño', 'Un ratón gigante'], ['Castillo', 'Nave espacial'], ['Croqueta fría', 'Helado caliente'],
+  ['Saltar en charcos', 'Pisar hojas secas'], ['Escondite', 'Pillapilla'], ['Hablar cantando', 'Andar bailando'],
   ['Regalar', 'Que te regalen'], ['Mapa', 'Preguntar a alguien'], ['Disfraz ridículo', 'Discurso improvisado'],
 ];

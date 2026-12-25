@@ -10,7 +10,7 @@ export const joinUrl = (room) => location.origin + BASE + '?j=' + room;
 export const pretty = (url) => url.replace(/^https?:\/\//, '');
 
 export const store = {
-  get(k) { try { return JSON.parse(localStorage.getItem('partygames:' + k)); } catch (e) { return null; } },
-  set(k, v) { try { localStorage.setItem('partygames:' + k, JSON.stringify(v)); } catch (e) { /* modo privado */ } },
-  del(k) { try { localStorage.removeItem('partygames:' + k); } catch (e) { /* modo privado */ } },
+  get(k) { try { return JSON.parse(localStorage.getItem('partygames2:' + k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem('partygames2:' + k, JSON.stringify(v)); } catch (e) { /* modo privado */ } },
+  del(k) { try { localStorage.removeItem('partygames2:' + k); } catch (e) { /* modo privado */ } },
 };

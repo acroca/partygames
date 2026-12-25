@@ -2,7 +2,7 @@
 export const list = (g) => g.order.map((id) => g.players[id]);
 export const isOn = (g, id) => !!g.players[id] && g.players[id].online;
 
-export function go(g, step, now, ms) { g.step = step; g.deadline = now + ms; }
+export function go(g, step, now, ms) { g.step = step; g.deadline = now + ms; g.span = ms; }
 
 // Elige sin repetir hasta agotar la lista; la memoria dura toda la sala, no solo una partida.
 export function pick(g, key, items, rnd) {

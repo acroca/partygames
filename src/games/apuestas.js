@@ -20,19 +20,19 @@ function round(g, now, rnd) {
   go(g, 'bet', now, TIMES.bet);
 }
 
-const bettors = (g) => g.order.filter((id) => g.r.duo.indexOf(id) < 0 && id !== g.r.judge);
+export const bettors = (g) => g.order.filter((id) => g.r.duo.indexOf(id) < 0 && id !== g.r.judge);
 
 export function resolve(g) {
   const r = g.r, side = { a: [], b: [] };
   Object.keys(r.bets).forEach((id) => side[r.bets[id]].push(id));
-  const win = r.verdict;
+  const win = r.verdict === 'x' ? null : r.verdict;
   if (win) {
     const lose = win === 'a' ? 'b' : 'a';
     // Acertar contra la mayoría vale el doble.
     side[win].forEach((id) => award(g, id, side[win].length < side[lose].length ? 2 : 1));
     award(g, r.duo[win === 'a' ? 0 : 1], 2);
   }
-  r.result = { a: side.a, b: side.b, win };
+  r.result = { a: side.a, b: side.b, win, tie: r.verdict === 'x' };
 }
 
 export default {
@@ -45,8 +45,8 @@ export default {
   },
   act(g, id, d) {
     const r = g.r;
-    if (d.opt !== 'a' && d.opt !== 'b') return false;
-    if (g.step === 'bet' && bettors(g).indexOf(id) >= 0 && !r.bets[id]) { r.bets[id] = d.opt; return true; }
+    if (['a', 'b', 'x'].indexOf(d.opt) < 0) return false;
+    if (g.step === 'bet' && d.opt !== 'x' && bettors(g).indexOf(id) >= 0 && !r.bets[id]) { r.bets[id] = d.opt; return true; }
     if (g.step === 'duel' && id === r.judge && !r.verdict) { r.verdict = d.opt; return true; }
     return false;
   },

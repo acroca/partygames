@@ -3,14 +3,14 @@ import qrcode from 'qrcode-generator';
 import { connect, uid } from './net.js';
 import * as R from './room.js';
 import { VIEWS } from './views/index.js';
-import { fit, nameOf } from './views/kit.js';
+import { fit, nameOf, faceOf, confetti } from './views/kit.js';
 import { intro } from './views/intro.js';
 import { $, esc, plural, names, joinUrl, pretty, BASE, store } from './util.js';
-import { sound, unlock } from './sound.js';
+import * as sound from './sound.js';
 
 export function startTv(code) {
   const root = $('#app'), inst = uid();
-  let g = null, net = null, host = null, stopped = false, shown = '', lastSec = -1, pubTimer = null, wait = null;
+  let g = null, net = null, host = null, stopped = false, shown = '', lastSec = -1, pubTimer = null, wait = null, lock = null;
 
   document.documentElement.className = 'tv';
   const size = () => {
@@ -18,15 +18,30 @@ export function startTv(code) {
     fitAll();
   };
   addEventListener('resize', size);
+  addEventListener('click', wake);
   addEventListener('keydown', (e) => {
-    unlock();
-    // El botón OK del mando también sirve para empezar y para saltar la explicación.
-    if (e.key === 'Enter' && g && !stopped && (R.skipIntro(g, Date.now()) || R.start(g, Date.now()))) { cue(); changed(); }
+    const first = !sound.audible();
+    wake();
+    // La primera pulsación solo activa el sonido. Después, OK empieza o salta la explicación.
+    if (e.key === 'Enter' && !first && g && !stopped && (R.skipIntro(g, Date.now()) || R.start(g, Date.now()))) { cue(); changed(); }
   });
-  addEventListener('click', unlock);
-  unlock();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { awake(); if (net) net.nudge(30000); } });
+  sound.unlock();
+  awake();
   message('Conectando…', '');
   size();
+
+  function wake() {
+    sound.unlock();
+    awake();
+    const el = document.documentElement, full = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (full && !document.fullscreenElement && !document.webkitFullscreenElement) try { const p = full.call(el); if (p && p.catch) p.catch(() => {}); } catch (e) { /* sin pantalla completa */ }
+  }
+  // Que no salte el salvapantallas a media partida.
+  function awake() {
+    if (!navigator.wakeLock || document.hidden || (lock && !lock.released)) return;
+    navigator.wakeLock.request('screen').then((l) => { lock = l; }, () => {});
+  }
 
   net = connect(code[0], {
     will: { topic: code + '/tv', data: { inst, on: false } },
@@ -43,7 +58,7 @@ export function startTv(code) {
       else if (t === 'host' && d) {
         host = d;
         // Un código reutilizado por otra sala deja sin valor lo que esta tele recordaba.
-        if (g && g.hostId !== d.id) g = null;
+        if (g && g.owner !== d.id) g = null;
         if (!g) begin();
       } else if (t === 'tv' && g && d) {
         if (d.inst !== inst && d.on) stop('La partida sigue en otra pantalla', 'Recarga esta página para traerla aquí.');
@@ -59,20 +74,24 @@ export function startTv(code) {
 
   function begin() {
     if (g || stopped) return;
-    const saved = store.get('tv:' + code);
-    if (saved && (host ? saved.hostId === host.id : Date.now() - saved.at < 3600000)) g = saved;
+    const saved = store.get('tv:' + code), now = Date.now();
+    if (saved && (host ? saved.owner === host.id : now - saved.at < 3600000)) g = saved;
     else if (!host) {
       message('No encuentro la partida ' + code, 'Comprueba el código y deja abierto el móvil que la ha creado.');
       return;
     } else {
       const old = host.st;
       g = R.newRoom(code, host.id, old ? old.game : host.game);
-      // Si se cambia de tele, el móvil que creó la sala trae a los jugadores y sus puntos.
-      if (old) { old.players.forEach((p) => { R.join(g, p[0], p[1]).score = p[2]; }); g.serial = old.n; }
+      // Si se cambia de tele, el móvil que dirige trae a los jugadores y sus puntos.
+      if (old) {
+        old.players.forEach((p) => { const q = R.join(g, p[0], p[1]); q.score = p[2]; q.look = p[5]; });
+        g.serial = old.n;
+        if (g.players[old.host]) g.hostId = old.host;
+      }
     }
     shown = '';
     // Un paso caducado mientras la tele estaba cerrada recupera unos segundos.
-    if ((g.phase === 'play' || g.phase === 'intro') && g.deadline < Date.now()) g.deadline = Date.now() + 5000;
+    if ((g.phase === 'play' || g.phase === 'intro') && g.deadline < now) g.deadline = now + 5000;
     announce();
     changed();
   }
@@ -81,22 +100,28 @@ export function startTv(code) {
     const id = String(d.id || '').slice(0, 24), mine = id === g.hostId, now = Date.now();
     if (!id) return;
     if (d.t === 'act') { if (!R.act(g, id, d, now)) return; }
-    else if (d.t === 'join') R.join(g, id, d.name);
-    else if (d.t === 'bye') R.drop(g, id);
+    else if (d.t === 'join') { const fresh = !g.players[id]; R.join(g, id, d.name, d.c); if (fresh) sound.play('pop'); }
+    else if (d.t === 'bye') R.drop(g, id, d.c, now);
     else if (d.t === 'quit') R.quit(g, id);
-    else if (d.t === 'start' && mine) { if (!R.start(g, now)) return; cue(); }
-    else if (d.t === 'skip' && mine) { if (!R.skipIntro(g, now)) return; cue(); }
-    else if (d.t === 'game' && mine) { if (!R.choose(g, d.game)) return; }
-    else if (d.t === 'close' && mine) {
+    else if (d.t === 'look') { R.changeLook(g, id); sound.play('pop'); }
+    else if (d.t === 'claim') { if (!R.claim(g, id, now)) return; }
+    else if (!mine) return;
+    else if (d.t === 'start') { if (!R.start(g, now)) return; cue(); }
+    else if (d.t === 'skip') { if (!R.skipIntro(g, now)) return; cue(); }
+    else if (d.t === 'game') { if (!R.choose(g, d.game)) return; sound.play('open'); }
+    else if (d.t === 'pause') { if (!R.pause(g, now)) return; }
+    else if (d.t === 'abort') { if (!R.abort(g)) return; }
+    else if (d.t === 'mute') { g.mute = !g.mute; }
+    else if (d.t === 'close') {
       net.pub(code + '/state', { end: true });
       store.del('tv:' + code);
-      stop('Partida terminada', 'Crea otra desde el móvil en ' + pretty(location.origin + BASE));
+      stop('¡Hasta la próxima!', 'Para jugar otra vez, crea una partida desde el móvil en ' + pretty(location.origin + BASE));
       return;
     } else return;
     changed();
   }
 
-  function stop(title, text) { stopped = true; message(title, text); }
+  function stop(title, text) { stopped = true; sound.music(null); message(title, text); }
 
   function changed() {
     g.at = Date.now();
@@ -105,22 +130,29 @@ export function startTv(code) {
     // Con mucha gente tocando a la vez, un envío cada 250 ms basta.
     if (!pubTimer) pubTimer = setTimeout(() => { pubTimer = null; publish(); }, 250);
   }
-  function publish() { if (g && !stopped) net.pub(code + '/state', Object.assign({ tv: inst }, R.publicState(g))); }
+  function publish() { if (g && !stopped) net.pub(code + '/state', Object.assign({ tv: inst, mute: g.mute ? 1 : 0, vacant: R.vacant(g, Date.now()) ? 1 : 0 }, R.publicState(g))); }
 
   function loop() {
     if (!g || stopped) return;
     const now = Date.now();
     if (R.tick(g, now)) { cue(); changed(); }
-    if (g.phase !== 'play' && g.phase !== 'intro') return;
-    const v = VIEWS[g.game], el = $('#clock');
-    if (g.phase === 'play' && v.live) v.live(g, now, $);
+    const hint = $('#hint');
+    if (hint) hint.style.visibility = sound.audible() ? 'hidden' : 'visible';
+    if (g.paused !== null || (g.phase !== 'play' && g.phase !== 'intro')) return;
+    const v = VIEWS[g.game], el = $('#clock'), bar = $('#bar');
+    if (g.phase === 'play' && v.live) { const c = v.live(g, now, $); if (c) sound.play(c); }
+    if (bar) bar.style.transform = 'scaleX(' + Math.max(0, Math.min(1, (g.deadline - now) / (g.span || 1))) + ')';
     if (!el) return;
     const s = Math.max(0, Math.ceil((g.deadline - now) / 1000));
-    if (s !== lastSec) { lastSec = s; el.textContent = s; if ($('#voted') && s <= 5 && s > 0) sound.tick(); }
+    if (s === lastSec) return;
+    lastSec = s; el.textContent = s;
+    const hurry = $('#voted') && s <= 5 && s > 0;
+    el.className = 'clock' + (hurry ? ' hurry' + (s % 2) : '');
+    if (hurry) sound.play('tick');
   }
   function cue() {
-    const name = g.phase === 'end' ? 'win' : g.phase === 'intro' ? 'calm' : VIEWS[g.game].cue(g);
-    if (name) sound[name]();
+    const name = g.phase === 'end' ? 'win' : g.phase === 'intro' ? 'open' : VIEWS[g.game].cue(g);
+    if (name) sound.play(name);
   }
 
   // ---------- Pintado ----------
@@ -137,7 +169,15 @@ export function startTv(code) {
     }
     if (g.phase === 'lobby') lobbyLive();
     const el = $('#voted');
-    if (el) el.textContent = VIEWS[g.game].voted(g).join(' de ');
+    if (el) {
+      const v = VIEWS[g.game].voted(g), few = v[0] && v[2].length && v[2].length <= 3;
+      el.textContent = few ? (v[2].length === 1 ? 'Falta ' : 'Faltan ') + names(v[2].map((id) => nameOf(g, id))) + '.' : 'Han votado ' + v[0] + ' de ' + v[1] + '.';
+    }
+    const foot = $('#director');
+    if (foot) foot.textContent = hostName();
+    root.classList[g.paused !== null ? 'add' : 'remove']('paused');
+    sound.mute(!!g.mute);
+    sound.music(g.paused !== null ? null : g.phase === 'lobby' || g.phase === 'intro' ? 'lobby' : g.phase === 'play' ? VIEWS[g.game].music(g) : null);
   }
 
   const hostName = () => nameOf(g, g.hostId) || 'quien ha creado la partida';
@@ -146,14 +186,14 @@ export function startTv(code) {
     const qr = qrcode(0, 'M'), game = R.gameOf(g);
     qr.addData(joinUrl(code)); qr.make();
     return '<main class="lobby ' + g.game + '"><div class="scan"><div class="qr">' + qrSvg(qr) + '</div>' +
-      '<p>' + esc(pretty(location.origin + BASE)) + '<br>Código <b>' + code + '</b></p></div>' +
+      '<p><b>Escanea para entrar</b><br>o ve a ' + esc(pretty(location.origin + BASE)) + '<br>con el código <b>' + code + '</b></p></div>' +
       '<div class="who">' + fit('h1', game.name) + '<p class="rule">' + esc(game.rule) + '</p>' +
-      '<ul id="people" class="people"></ul><p id="status" class="status"></p></div></main>';
+      '<ul id="people" class="people"></ul><p id="status" class="status"></p><p id="hint" class="hint">Pulsa OK en el mando para poner sonido y pantalla completa</p></div></main>';
   }
 
   function lobbyLive() {
     const ps = R.list(g), missing = R.gameOf(g).min - R.online(g), box = $('#people'), have = {};
-    box.className = 'people' + (ps.length > 21 ? ' many' : ps.length > 9 ? ' some' : '');
+    box.className = 'people' + (ps.length > 18 ? ' xs' : ps.length > 10 ? ' s' : ps.length > 5 ? ' m' : ' l');
     // Solo se añaden o quitan nodos sueltos para que cada llegada tenga su animación.
     [].slice.call(box.children).forEach((el) => {
       if (!g.players[el.getAttribute('data-id')]) box.removeChild(el); else have[el.getAttribute('data-id')] = el;
@@ -161,7 +201,8 @@ export function startTv(code) {
     ps.forEach((p) => {
       let el = have[p.id];
       if (!el) { el = document.createElement('li'); el.setAttribute('data-id', p.id); box.appendChild(el); }
-      el.textContent = p.name;
+      if (el.getAttribute('data-look') !== String(p.look)) { el.setAttribute('data-look', p.look); el.innerHTML = faceOf(g, p.id) + '<b>' + esc(p.name) + '</b>'; }
+      el.className = p.online ? '' : 'away';
     });
     $('#status').textContent = missing > 0
       ? (missing === 1 ? 'Falta 1 persona para empezar' : 'Faltan ' + missing + ' personas para empezar')
@@ -169,12 +210,12 @@ export function startTv(code) {
   }
 
   function end() {
-    const w = g.winners.map((id) => nameOf(g, id));
-    const top = R.list(g).slice().sort((x, y) => y.score - x.score).slice(0, 8);
-    const title = !w.length ? 'No gana nadie' : (w.length === 1 ? 'Gana ' : 'Ganan ') + (w.length > 4 ? w.length : names(w));
-    return '<main class="end ' + g.game + '"><div class="champ">' + fit('h1', title) + '<p>' + esc(g.why) + '</p>' +
-      '<p class="status">Otra partida o cambio de juego: desde el móvil de ' + esc(hostName()) + '</p></div>' +
-      '<ol class="board">' + top.map((p) => '<li><span>' + esc(p.name) + '</span><b>' + p.score + '</b></li>').join('') + '</ol></main>';
+    const w = g.winners, wn = w.map((id) => nameOf(g, id));
+    const top = R.list(g).slice().sort((x, y) => y.score - x.score).slice(0, 7);
+    const title = !w.length ? 'No gana nadie' : (w.length === 1 ? '¡Gana ' : '¡Ganan ') + (w.length > 4 ? w.length : names(wn)) + '!';
+    return '<main class="end ' + g.game + '">' + (w.length ? confetti() : '') + '<div class="champ"><div class="bigfaces n' + Math.min(6, w.length) + '">' + w.slice(0, 10).map((id) => faceOf(g, id)).join('') + '</div>' +
+      fit('h1', title) + '<p>' + esc(g.why) + '</p><p class="status">Para repetir o cambiar de juego: el móvil de <span id="director"></span></p></div>' +
+      '<div class="board"><h2>Marcador</h2><ol>' + top.map((p) => '<li>' + faceOf(g, p.id) + '<span>' + esc(p.name) + '</span>' + (g.pts[p.id] ? '<em>+' + g.pts[p.id] + '</em>' : '') + '<b>' + p.score + '</b></li>').join('') + '</ol></div></main>';
   }
 }
 
@@ -189,14 +230,15 @@ function qrSvg(qr) {
 function shrink(el) {
   const span = el.firstChild;
   let s = 25;
-  for (; s > 4; s -= 0.5) {
+  for (; s > 3; s -= 0.5) {
     el.style.fontSize = 'calc(var(--u) * ' + s + ')';
     if (span.offsetWidth <= el.clientWidth && span.offsetHeight <= el.clientHeight) break;
   }
   return s;
 }
 function fitAll() {
-  const els = [].slice.call(document.querySelectorAll('.fit')), sizes = els.map(shrink);
+  [].forEach.call(document.querySelectorAll('h1.fit'), shrink);
+  const els = [].slice.call(document.querySelectorAll('h2.fit')), sizes = els.map(shrink);
   // Las dos opciones van al mismo tamaño para no sugerir que una pesa más.
   els.forEach((el) => { el.style.fontSize = 'calc(var(--u) * ' + Math.min.apply(null, sizes) + ')'; });
 }

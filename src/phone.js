@@ -3,16 +3,22 @@ import { connect, createRoom, validRoom, uid } from './net.js';
 import { GAMES } from './room.js';
 import { VIEWS } from './views/index.js';
 import { dark, paper } from './views/kit.js';
+import { face } from './views/face.js';
 import { $, esc, plural, tvUrl, pretty, BASE, store } from './util.js';
 
 export function startPhone(room) {
   const root = $('#app');
-  let me = null, net = null, st = null, tvOn = false, up = false, closed = false, seen = false, picking = false, shown = '', lock = null, heard = 0;
+  let me = null, net = null, st = null, tvOn = false, up = false, closed = false, seen = false, picking = false, shown = '', lock = null, heard = 0, options = 0, buzzed = '';
+  // Identifica esta conexión: el aviso tardío de una anterior no nos echa.
+  const conn = uid();
   // Lo último que ha tocado esta persona y cómo estaba el juego justo antes del resultado.
   let sent = null, before = null;
 
   document.documentElement.className = 'phone';
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { awake(); if (net) net.nudge(); } });
+  const back = () => { if (!document.hidden) { awake(); if (net && !closed) net.nudge(); } };
+  document.addEventListener('visibilitychange', back);
+  addEventListener('pageshow', back);
+  addEventListener('online', back);
   setInterval(sync, 1500);
 
   function awake() {
@@ -47,7 +53,7 @@ export function startPhone(room) {
 
   function nameForm() {
     page('<main class="paper"><h1>Party Games</h1><form id="join">' + field() + '<button class="go">Entrar</button></form></main>');
-    $('#join').addEventListener('submit', (e) => { e.preventDefault(); remember({ id: uid(), name: $('#name').value.trim(), host: false }); enter(); });
+    $('#join').addEventListener('submit', (e) => { e.preventDefault(); const name = $('#name').value.trim(); if (!name) return; remember({ id: uid(), name, owner: false }); enter(); });
   }
 
   // La identidad se guarda por sala para poder recargar sin perder el sitio.
@@ -63,7 +69,7 @@ export function startPhone(room) {
     page(dark('Creando partida…'));
     createRoom().then((code) => {
       room = code;
-      remember({ id, name, host: true, game });
+      remember({ id, name, owner: true, game });
       history.replaceState(null, '', BASE + '?j=' + room);
       enter();
     }, () => home('No se ha podido conectar. Revisa la conexión y vuelve a intentarlo.'));
@@ -72,23 +78,25 @@ export function startPhone(room) {
   // ---------- Partida ----------
   function enter() {
     net = connect(room[0], {
-      will: { topic: room + '/in', data: { t: 'bye', id: me.id } },
+      will: { topic: room + '/in', data: { t: 'bye', id: me.id, c: conn } },
       onUp(api) {
         up = true;
-        ['state', 'tv'].concat(me.host ? 'ask' : []).forEach((t) => api.sub(room + '/' + t));
-        if (me.host) vouch(); else api.pub(room + '/ask', {});
+        ['state', 'tv'].concat('ask').forEach((t) => api.sub(room + '/' + t));
+        if (me.owner) vouch(); else api.pub(room + '/ask', {});
         render();
       },
       onDown() { up = false; render(); },
       onMessage(topic, d) {
         if (!d) return;
-        if (topic === room + '/ask') { vouch(); return; }
+        if (topic === room + '/ask') { if (me.owner || (st && st.host === me.id)) vouch(); return; }
         if (topic === room + '/tv') { if (!d.on && st && st.tv === d.inst) tvOn = false; }
         else if (topic === room + '/state') {
           if (d.end) { finish(); return; }
           tvOn = true; heard = Date.now();
           if (st && st.step !== d.step && st.n === d.n) before = st.x;
-          if (d.phase === 'play' || d.phase === 'intro') picking = false;
+          if (d.phase === 'play' || d.phase === 'intro') picking = false; else options = 0;
+          // Un menú olvidado no tapa lo siguiente que haya que tocar.
+          if (st && st.step !== d.step && Date.now() - options > 6000) options = 0;
           st = d;
         }
         sync(); render();
@@ -100,8 +108,8 @@ export function startPhone(room) {
 
   const mine = () => (st ? st.players.filter((p) => p[0] === me.id)[0] : null);
   const send = (d) => net.pub(room + '/in', Object.assign({ id: me.id }, d));
-  // El móvil que creó la sala responde por ella: es lo que permite abrir o cambiar de tele.
-  function vouch() { net.pub(room + '/host', { id: me.id, game: me.game, st: st && { game: st.game, n: st.n, players: st.players } }); }
+  // El móvil que creó la sala, o quien la dirige ahora, responde por ella: permite abrir o cambiar de tele.
+  function vouch() { net.pub(room + '/host', { id: me.owner ? me.id : st.owner, game: me.game, st: st && { game: st.game, n: st.n, host: st.host, players: st.players } }); }
   const pending = () => sent && sent.n === st.n && sent.step === st.step;
 
   // Reenvía lo que la tele aún no refleja: así no importa si se pierde un mensaje.
@@ -110,7 +118,7 @@ export function startPhone(room) {
     if (tvOn && Date.now() - heard > 15000) { tvOn = false; render(); }
     if (!st || !tvOn) return;
     const p = mine();
-    if (!p || !p[3]) send({ t: 'join', name: me.name });
+    if (!p || !p[3]) send({ t: 'join', name: me.name, c: conn });
     if (p) seen = true;
     if (p && pending() && !p[4]) send(Object.assign({ t: 'act', n: st.n }, sent.d));
   }
@@ -119,7 +127,7 @@ export function startPhone(room) {
     closed = true;
     store.del('me:' + room);
     net.close();
-    page(dark('Partida terminada', 'Gracias por jugar.', '<a class="btn" href="' + BASE + '">Crear otra</a>'));
+    page(dark('¡Hasta la próxima!', 'Gracias por jugar.', '<a class="btn" href="' + BASE + '">Crear otra</a>'));
   }
   function quit() {
     closed = true;
@@ -130,39 +138,58 @@ export function startPhone(room) {
 
   function waiting() {
     if (!up) return dark('Conectando…');
-    if (!me.host) return dark(seen ? 'La tele se ha desconectado' : 'Esperando a la tele…', seen ? 'La partida sigue en cuanto vuelva.' : 'Si no aparece, escanea otra vez el QR.');
+    if (!me.owner && !(st && st.host === me.id)) return dark(seen ? 'La tele se ha desconectado' : 'Esperando a la tele…', seen ? 'La partida sigue en cuanto vuelva.' : 'Si no aparece, escanea otra vez el QR.');
     return '<main class="paper"><h1>' + (seen ? 'La tele se ha desconectado' : 'Abre esto en la tele') + '</h1>' +
       '<p class="url">' + esc(pretty(tvUrl(''))).replace(/\//g, '/<wbr>') + '<b>' + room + '</b></p>' +
       '<p class="lead">Escríbelo en el navegador de la tele. Allí saldrá el QR para que entre todo el mundo.</p>' +
       '<button class="go" data-do="share">Compartir enlace</button></main>';
   }
 
+  const button = (what, label, cls) => '<button data-do="' + what + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + label + '</button>';
+
   function screen() {
     if (!st || !tvOn) return waiting();
     const p = mine();
     if (!p) return dark('Entrando…');
-    if (st.phase === 'play') {
-      const acted = p[4] || pending();
-      if (acted) return dark('Hecho', 'Mira la tele.');
-      return VIEWS[st.game].phone({ st, id: me.id, before, mine: sent && sent.n === st.n ? sent.d : null, name: (id) => (st.players.filter((q) => q[0] === id)[0] || [])[1] || '' });
+    const boss = st.host === me.id, mute = button('mute', st.mute ? 'Activar el sonido' : 'Quitar el sonido');
+    // Quien dirige lleva un rato sin conexión: cualquiera puede coger el relevo.
+    const relay = !boss && st.vacant ? button('claim', 'Dirigir yo la partida') : '';
+    // El personaje acompaña a su dueño en las pantallas de espera.
+    const own = (html) => html.replace(/^<main class="(dark|paper)">/, (m) => m + face(p[5]));
+    if (st.phase === 'play' || st.phase === 'intro') {
+      if (boss && options) return dark('Opciones', '', button('pause', st.paused ? 'Seguir jugando' : 'Pausar', 'go') + mute + button('abort', 'Dejar esta partida') + button('options', 'Volver', 'quiet'));
+      const more = boss ? button('options', 'Opciones', 'quiet corner') : '';
+      const add = (html) => (/^<main class="(dark|paper)/.test(html) ? html.replace(/<\/main>$/, more + '</main>') : html);
+      if (st.paused) return add(own(dark('En pausa', boss ? '' : 'Enseguida seguimos.', boss ? button('pause', 'Seguir jugando', 'go') : relay)));
+      if (st.phase === 'intro') return add(own(dark('Mira la tele', 'Ahí explica cómo se juega.', boss ? button('skip', 'Saltar explicación') : '')));
+      if (p[4] || pending()) return add(own(dark('Hecho', 'Mira la tele.')));
+      return add(own(VIEWS[st.game].phone({ st, id: me.id, before, mine: sent && sent.n === st.n ? sent.d : null, name: (id) => (st.players.filter((q) => q[0] === id)[0] || [])[1] || '' })));
     }
-    if (st.phase === 'intro') return dark('Mira la tele', 'Ahí explica cómo se juega.', me.host ? '<button data-do="skip">Saltar explicación</button>' : '');
     const missing = GAMES[st.game].min - st.players.filter((q) => q[3]).length, end = st.phase === 'end';
-    if (me.host && picking) return '<main class="paper"><h1>Elige juego</h1>' + menu(st.game) + '<button class="quiet" data-do="pick">Volver</button></main>';
-    const go = (label) => '<button class="go" data-do="start"' + (missing > 0 ? ' disabled' : '') + '>' + (missing > 0 ? (missing === 1 ? 'Falta 1 persona' : 'Faltan ' + missing + ' personas') : label) + '</button>' +
-      '<button data-do="pick">Cambiar de juego</button>' + (end ? '<button class="quiet" data-do="close">Terminar</button>' : '');
-    if (!end) return dark('Estás dentro, ' + esc(p[1]), 'Mira la tele.', me.host ? go('Empezar con ' + plural(st.players.length, 'persona', 'personas')) : '<button class="quiet" data-do="quit">Salir</button>');
+    if (boss && picking) return '<main class="paper"><h1>Elige juego</h1>' + menu(st.game) + button('pick', 'Volver', 'quiet') + '</main>';
+    const go = (label) => '<button class="go" data-do="start"' + (missing > 0 ? ' disabled' : '') + '>' + (missing > 0 ? (missing === 1 ? 'Falta 1 persona' : 'Faltan ' + missing + ' personas') : label) + '</button>' + button('pick', 'Cambiar de juego');
+    if (!end) {
+      return own(dark('Hola, ' + esc(p[1]), 'Este es tu personaje. Mira la tele.', (boss ? go('Empezar con ' + plural(st.players.length, 'persona', 'personas')) : relay) + button('look', 'Cambiar de personaje') + (boss ? mute : button('quit', 'Salir', 'quiet'))));
+    }
     const won = st.winners.indexOf(me.id) >= 0;
-    return (won ? paper : dark)(won ? '¡Has ganado!' : 'Fin de la partida', plural(p[2], 'punto', 'puntos') + ' en total.', me.host ? go('Otra partida') : '');
+    return own((won ? paper : dark)(won ? '¡Has ganado!' : 'Fin de la partida', 'Llevas ' + plural(p[2], 'punto', 'puntos') + '.', boss ? go('Otra partida') + button('close', 'Terminar por hoy', 'quiet') : relay));
   }
 
   function render() {
     if (closed || !net) return;
     const html = screen() + (up || !st ? '' : '<p class="off">Reconectando…</p>');
     if (html === shown) return;
+    // Solo se anima al cambiar de pantalla, no cuando cambia un número.
+    const same = title(html) === title(shown);
     root.innerHTML = html;
+    root.firstChild.classList.add(same ? 'still' : 'in');
     shown = html;
+    // Un toque de atención cuando hay que hacer algo (iPhone no lo permite desde la web).
+    const call = /class="(ballot|roster)"/.test(html) ? st.n + st.step : '';
+    if (call && call !== buzzed && navigator.vibrate) navigator.vibrate(80);
+    if (call) buzzed = call;
   }
+  const title = (html) => (html.match(/<h1>.*?<\/h1>/) || [''])[0];
 
   function target(e, attr) {
     let el = e.target;
@@ -189,8 +216,10 @@ export function startPhone(room) {
       if (what === 'start') { cmd.disabled = true; send({ t: 'start' }); setTimeout(() => { cmd.disabled = false; }, 2000); }
       else if (what === 'pick') { picking = !picking; render(); }
       else if (what === 'quit') quit();
-      else if (what === 'close') send({ t: 'close' });
-      else if (what === 'skip') send({ t: 'skip' });
+      else if (what === 'close') { if (cmd.getAttribute('data-sure')) send({ t: 'close' }); else { cmd.setAttribute('data-sure', '1'); cmd.textContent = 'Toca otra vez para cerrar la sala'; } }
+      else if (what === 'options') { options = options ? 0 : Date.now(); render(); }
+      else if (what === 'pause' || what === 'abort') { options = 0; send({ t: what }); render(); }
+      else if (['skip', 'mute', 'look', 'claim'].indexOf(what) >= 0) send({ t: what });
       else if (what === 'share') share(cmd);
     }
   });

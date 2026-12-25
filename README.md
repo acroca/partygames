@@ -8,14 +8,16 @@ Juegos de grupo para una tele y los móviles de toda la sala: https://acroca.com
 4. La primera vez que se juega a algo, la tele explica cómo va. Se puede saltar desde el móvil creador.
 5. Al acabar, quien creó la partida puede repetir o cambiar de juego. La gente y los puntos se conservan.
 
+Cada persona recibe un personaje distinto, que puede cambiar en la sala. Quien dirige tiene en su móvil un menú de opciones para pausar, quitar el sonido o dejar la partida a medias; si se queda sin conexión, otra persona puede coger el relevo. La tele pone música y efectos después de pulsar OK en el mando.
+
 ## Juegos
 
 | Juego | Desde | Cómo va |
 | --- | --- | --- |
-| Minoría | 3 | Dos opciones por ronda. Sobrevive quien vota la menos votada. |
+| Minoría | 3 | Dos opciones por ronda. Quien vota lo que la mayoría pierde una de sus vidas (3, o 2 si sois más de 8). |
 | Disimula | 4 | Todos actúan a la vez una escena secreta, menos los impostores, que no la conocen. |
 | Hagan apuestas | 4 | Dos personas se baten en un duelo real y los demás apuestan. |
-| Regata | 4 | Por equipos: la barca avanza si todos tocan a la vez. |
+| Regata | 4 | Por equipos: la barca avanza si todos tocan a la vez. Gana quien llega primero dos veces. |
 
 ## Desarrollo
 

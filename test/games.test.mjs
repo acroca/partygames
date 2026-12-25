@@ -22,17 +22,29 @@ const votes = (s, v) => Object.keys(v).forEach((id) => s.act(id, { opt: v[id] })
 function minoria(s, v, then) { s.to('vote'); votes(s, v); s.to('count'); s.to('reveal'); const r = s.g.r.result; s.to(then); return r; }
 const live = (g) => M.alive(g).map((p) => p.id);
 
-test('minoría: sobrevive la minoría y quien no vota cae', () => {
+// Con pocas personas hay tres vidas; para probar el final basta con dejar una.
+const lastLife = (s) => s.g.order.forEach((id) => { s.g.r.lives[id] = 1; });
+
+test('minoría: la mayoría y quien no vota pierden una vida', () => {
   const s = setup('minoria', 7);
-  const r = minoria(s, { p0: 'a', p1: 'a', p2: 'a', p3: 'b', p4: 'b', p5: 'a' }, 'end');
+  assert.equal(s.g.r.lives.p0, 3);
+  const r = minoria(s, { p0: 'a', p1: 'a', p2: 'a', p3: 'b', p4: 'b', p5: 'a' }, 'talk');
   assert.equal(r.minority, 'b');
   assert.deepEqual(r.silent, ['p6']);
+  assert.deepEqual(r.dead, []);
+  assert.deepEqual(s.g.order.map((id) => s.g.r.lives[id]), [2, 2, 2, 3, 3, 2, 2]);
+  assert.equal(M.lives(9), 2);
+});
+
+test('minoría: ganan los últimos en pie', () => {
+  const s = setup('minoria', 7); lastLife(s);
+  minoria(s, { p0: 'a', p1: 'a', p2: 'a', p3: 'b', p4: 'b', p5: 'a' }, 'end');
   assert.deepEqual(s.g.winners, ['p3', 'p4']);
   assert.equal(s.g.players.p3.score, 4);
   assert.equal(s.g.players.p0.score, 0);
 });
 
-test('minoría: ni empate, ni unanimidad, ni silencio total eliminan; a la tercera, pacto', () => {
+test('minoría: ni empate, ni unanimidad, ni silencio total quitan vidas; a la tercera, pacto', () => {
   const s = setup('minoria', 4);
   assert.equal(minoria(s, { p0: 'a', p1: 'a', p2: 'b', p3: 'b' }, 'talk').minority, null);
   assert.equal(minoria(s, { p0: 'a', p1: 'a', p2: 'a', p3: 'a' }, 'talk').minority, null);
@@ -41,7 +53,7 @@ test('minoría: ni empate, ni unanimidad, ni silencio total eliminan; a la terce
 });
 
 test('minoría: el fantasma puntúa pero no decide', () => {
-  const s = setup('minoria', 9);
+  const s = setup('minoria', 9); lastLife(s);
   minoria(s, { p0: 'a', p1: 'a', p2: 'a', p3: 'a', p4: 'b', p5: 'b', p6: 'b', p7: 'a', p8: 'a' }, 'talk');
   assert.deepEqual(live(s.g), ['p4', 'p5', 'p6']);
   minoria(s, { p4: 'a', p5: 'b', p6: 'b', p0: 'a', p1: 'a', p2: 'a' }, 'end');
@@ -67,7 +79,7 @@ test('minoría: voto único, cierre anticipado y nada publicado antes de tiempo'
 function disimula(s, v, then) {
   s.to('act'); s.to('accuse');
   Object.keys(v).forEach((id) => assert.equal(s.act(id, { who: v[id] }), true));
-  s.to('reveal'); const r = s.g.r.result; s.to(then); return r;
+  s.to('drum'); assert.deepEqual(R.publicState(s.g).x.caught, []); s.to('reveal'); const r = s.g.r.result; s.to(then); return r;
 }
 test('disimula: pillar al impostor puntúa a quien acierta', () => {
   const s = setup('disimula', 5), imp = s.g.r.imp[0];
@@ -97,8 +109,8 @@ test('disimula: votos inválidos, número de impostores y final', () => {
   s.to('accuse');
   assert.equal(s.act('p0', { who: 'p0' }), false);
   assert.equal(s.act('p0', { who: 'nadie' }), false);
-  s.to('reveal');
-  for (let i = 1; i < D.ROUNDS; i++) { s.to('peek'); s.to('act'); s.to('accuse'); s.to('reveal'); }
+  s.to('drum'); s.to('reveal');
+  for (let i = 1; i < D.ROUNDS; i++) { s.to('peek'); s.to('act'); s.to('accuse'); s.to('drum'); s.to('reveal'); }
   s.to('end');
   assert.ok(s.g.winners.length > 0);
 });
@@ -120,6 +132,16 @@ test('apuestas: acertar contra la mayoría vale doble y nadie apuesta por sí mi
   assert.equal(s.g.players[r.duo[1]].score, 2);
 });
 
+test('apuestas: el juez puede dar empate y nadie puntúa', () => {
+  const s = setup('apuestas', 5), bet = A.bettors(s.g)[0];
+  assert.equal(s.act(bet, { opt: 'x' }), false);
+  s.act(bet, { opt: 'a' }); s.to('duel');
+  assert.equal(s.act(s.g.r.judge, { opt: 'x' }), true);
+  assert.equal(R.tick(s.g, s.now + 1, rnd), true);
+  assert.equal(s.g.r.result.tie, true);
+  assert.ok(s.g.order.every((id) => s.g.players[id].score === 0));
+});
+
 test('apuestas: sin juez no puntúa nadie, y todos acaban compitiendo', () => {
   const s = setup('apuestas', 8), seen = new Set();
   for (let i = 0; i < 4; i++) {
@@ -137,18 +159,23 @@ test('regata: remar a la vez gana a remar mal y a aporrear', () => {
   s.to('race');
   s.act(good.ids[0]); assert.equal(good.stroke, null, 'no se rema durante la cuenta atrás');
   s.now += B.COUNTDOWN;
-  while (s.g.step === 'race') {
-    for (let k = 0; k < 10; k++) {
-      if (k === 0) good.ids.forEach((id) => s.act(id));
-      bad.ids.forEach((id) => s.act(id));
-      s.now += 100;
-      R.tick(s.g, s.now, rnd);
+  const row = () => {
+    while (s.g.step === 'race') {
+      for (let k = 0; k < 10; k++) {
+        if (k === 0) good.ids.forEach((id) => s.act(id));
+        bad.ids.forEach((id) => s.act(id));
+        s.now += 100;
+        R.tick(s.g, s.now, rnd);
+      }
     }
-  }
-  assert.equal(good.x, 1);
+  };
+  row();
+  assert.ok(good.x > 0.999);
   assert.equal(good.strokes, B.STROKES);
   assert.equal(bad.x, 0, 'aporrear no avanza');
-  s.to('end');
+  s.to('teams');
+  assert.deepEqual([good.wins, bad.wins, good.x], [1, 0, 0]);
+  s.to('race'); s.now += B.COUNTDOWN; row(); s.to('end');
   assert.deepEqual(s.g.winners.slice().sort(), good.ids.slice().sort());
 });
 
@@ -157,7 +184,7 @@ test('regata: remar descoordinados avanza menos; al agotar el tiempo gana quien 
   s.to('race'); s.now += B.COUNTDOWN;
   for (let i = 0; i < 10; i++) { t0.ids.forEach((id) => s.act(id)); s.act(t1.ids[0]); s.now += 900; R.tick(s.g, s.now, rnd); }
   assert.ok(t0.x > t1.x * 2 && t1.x > 0);
-  s.to('finish'); s.to('end');
+  s.to('finish'); assert.equal(s.g.r.first, 0); t0.wins = B.WINS; s.to('end');
   assert.deepEqual(s.g.winners.slice().sort(), t0.ids.slice().sort());
 });
 
@@ -167,18 +194,18 @@ test('sala: nombres repetidos, salidas, bloqueos y mínimos', () => {
   assert.equal(R.join(g, 'x', ' Ana ').name, 'Ana');
   assert.equal(R.join(g, 'y', 'ana').name, 'ana 2');
   assert.equal(R.start(g, 0, rnd), false);
-  R.join(g, 'z', 'Leo'); R.join(g, 'k', 'Kim'); R.drop(g, 'k');
+  R.join(g, 'z', 'Leo'); R.join(g, 'k', 'Kim'); R.drop(g, 'k', undefined, 0);
   assert.equal(R.start(g, 0, rnd), true);
   assert.equal(R.tick(g, R.INTRO, rnd), true);
-  assert.equal(g.r.alive.k, true, 'un móvil bloqueado sigue jugando');
+  assert.equal(g.r.lives.k, 3, 'un móvil bloqueado sigue jugando');
   R.join(g, 'w', 'Tarde');
-  assert.equal(!!g.r.alive.w, false);
+  assert.equal(!!g.r.lives.w, false);
   assert.equal(R.choose(g, 'regata'), false, 'no se cambia a media partida');
 });
 
 test('sala: cambiar de juego conserva gente y puntos; la revancha descarta ausentes', () => {
-  const s = setup('minoria', 5);
-  R.drop(s.g, 'p4');
+  const s = setup('minoria', 5); lastLife(s);
+  R.drop(s.g, 'p4', undefined, 0);
   minoria(s, { p0: 'a', p1: 'b', p2: 'b', p3: 'b' }, 'end');
   assert.equal(R.choose(s.g, 'disimula'), true);
   assert.equal(s.g.phase, 'lobby');
@@ -197,7 +224,7 @@ test('«ya ha tocado» solo cuenta durante la votación, no en el resultado', ()
 });
 
 test('la explicación sale una vez por juego y sala, y se puede saltar', () => {
-  const s = setup('minoria', 5);
+  const s = setup('minoria', 5); lastLife(s);
   assert.equal(R.skipIntro(s.g, 0, rnd), false, 'ya en juego, no hay nada que saltar');
   minoria(s, { p0: 'a', p1: 'b', p2: 'b', p3: 'b' }, 'end');
   R.start(s.g, 0, rnd); assert.equal(s.g.phase, 'play', 'la revancha empieza directa');
@@ -210,6 +237,40 @@ test('la explicación sale una vez por juego y sala, y se puede saltar', () => {
   assert.equal(R.tick(s.g, R.INTRO - 1, rnd), false);
   assert.equal(R.tick(s.g, R.INTRO, rnd), true);
   assert.equal(s.g.r.teams[0].ids.length + s.g.r.teams[1].ids.length, 6, 'quien llega durante la explicación juega');
+});
+
+test('sala: relevo cuando quien dirige se va, y avisos viejos que no desconectan', () => {
+  const g = R.newRoom('10001', 'p0', 'minoria');
+  ['p0', 'p1', 'p2'].forEach((id) => R.join(g, id, id, 'c1'));
+  assert.equal(R.claim(g, 'p1', 0), false, 'con el director presente no hay relevo');
+  R.join(g, 'p0', 'p0', 'c2'); R.drop(g, 'p0', 'c1', 1000);
+  assert.equal(g.players.p0.online, true);
+  R.drop(g, 'p0', 'c2', 1000);
+  assert.equal(R.claim(g, 'p1', 1000 + R.RELAY - 1), false);
+  assert.equal(R.claim(g, 'p1', 1000 + R.RELAY), true);
+  assert.deepEqual([g.hostId, g.owner], ['p1', 'p0']);
+});
+
+test('sala: pausar congela el tiempo y los toques; dejar la partida conserva los puntos', () => {
+  const s = setup('minoria', 4);
+  s.to('vote'); s.now += 4000; R.pause(s.g, s.now);
+  assert.equal(s.act('p0', { opt: 'a' }), false);
+  assert.equal(R.tick(s.g, s.now + 999999, rnd), false);
+  s.now += 60000; R.pause(s.g, s.now);
+  assert.equal(s.g.deadline, s.now + M.TIMES.vote - 4000);
+  assert.equal(s.act('p0', { opt: 'a' }), true);
+  s.g.players.p0.score = 5;
+  assert.equal(R.abort(s.g), true);
+  assert.deepEqual([s.g.phase, s.g.players.p0.score, R.pause(s.g, 0)], ['lobby', 5, false]);
+});
+
+test('sala: cada persona tiene un personaje distinto, también al cambiarlo', () => {
+  const g = R.newRoom('17777', 'p0', 'minoria');
+  for (let i = 0; i < 40; i++) R.join(g, 'p' + i, 'J' + i);
+  const first = g.players.p3.look;
+  R.changeLook(g, 'p3');
+  assert.notEqual(g.players.p3.look, first);
+  assert.equal(new Set(g.order.map((id) => g.players[id].look)).size, 40);
 });
 
 test('todos los juegos terminan solos aunque nadie toque nada', () => {

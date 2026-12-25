@@ -8,16 +8,17 @@ Juegos web en español para una tele y muchos móviles. Ver README.md para los j
 - Los móviles no muestran un resultado antes que la tele.
 
 ## Estructura
-- `src/room.js`: la sala (jugadores, puntos, juego en marcha). `src/tv.js` la ejecuta: la tele tiene el estado y el reloj, y publica a los móviles.
+- `src/room.js`: la sala (jugadores, puntos, juego en marcha, pausa y relevo). `owner` es el móvil que la creó; `hostId`, quien la dirige ahora. `src/tv.js` la ejecuta: la tele tiene el estado y el reloj, y publica a los móviles.
 - `src/phone.js`: pinta lo que dice la tele y reenvía lo que aún no se refleja.
 - `src/net.js`: MQTT. La primera cifra del código de sala elige el broker. Sin mensajes retenidos: EMQX los descarta en silencio, así que quien llega pregunta en `ask` y contestan la tele y el móvil creador.
+- `src/sound.js`: música y efectos generados, sin archivos. Solo suenan en la tele.
 - `src/games/<juego>.js`: reglas, sin DOM ni red. `<juego>.data.js`: contenido.
-- `src/views/<juego>.js`: qué pintan la tele (`tv[paso]`) y el móvil (`phone`).
+- `src/views/<juego>.js`: qué pintan la tele (`tv[paso]`) y el móvil (`phone`), y qué suena (`music`, `cue`). `face.js` dibuja los personajes.
 - `scripts/build.mjs`: un solo HTML, copiado como `404.html` para que `/partygames/12345` funcione en Pages.
 
 ## Añadir un juego
 1. Reglas en `src/games/`: `id, name, min, short, rule, start, act, acted, early, next, pub` (y `joined` si alguien puede entrar a media partida). `acted` solo es cierto durante el paso en el que se toca.
-2. Vistas en `src/views/`: `tv`, `phone`, `cue` y, si hacen falta, `voted` y `live`.
+2. Vistas en `src/views/`: `tv`, `phone`, `music`, `cue` y, si hacen falta, `voted` (`[votos, total, quién falta]`) y `live` (se llama 10 veces por segundo y puede devolver un efecto de sonido).
 3. Explicación en `src/views/intro.js`: tres dibujos con una frase y cómo se puntúa. Si cambian las reglas o los puntos, se cambia también aquí.
 4. Registrarlo en `src/room.js` y `src/views/index.js`, y darle color en `style.css`.
 5. Tests en `test/games.test.mjs` y una partida en `test/e2e.mjs`.

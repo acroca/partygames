@@ -1,5 +1,7 @@
 // Escenas que se entienden en un segundo y se pueden actuar sin moverse del sitio ni hablar.
 export const SCENES = [
+  'Eres un robot sin batería', 'Eres un gato que se estira', 'Montas a caballo', 'Haces magia con una chistera',
+  'Te has comido un polvorón entero', 'Eres una estatua a la que le pica la nariz', 'Tocas el violín fatal', 'Te persigue una gallina',
   'Acabas de pisar un Lego', 'Te has sentado en algo mojado', 'Llevas una hora buscando las gafas y las tienes puestas',
   'Has mordido un limón', 'Se te ha dormido un pie', 'Tienes una avispa cerca de la cara', 'Estás a punto de estornudar',
   'Bailas con auriculares', 'Te mueres de frío', 'Te mueres de calor', 'Intentas abrir un bote imposible',

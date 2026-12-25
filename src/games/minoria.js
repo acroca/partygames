@@ -1,11 +1,13 @@
 import { list, go, pick, award, finish } from './kit.js';
 import { QUESTIONS } from './minoria.data.js';
 
-export const TIMES = { talk: 20000, vote: 12000, count: 3000, reveal: 9000 };
+export const TIMES = { talk: 20000, vote: 15000, count: 3500, reveal: 9000 };
+// Con una vida, cinco personas acaban en una ronda; así salen entre 4 y 7 (simulado).
+export const lives = (n) => (n <= 8 ? 3 : 2);
 // Rondas seguidas sin que caiga nadie antes de dar la partida por pactada.
 export const MAX_STALL = 3;
 
-export const alive = (g) => list(g).filter((p) => g.r.alive[p.id]);
+export const alive = (g) => list(g).filter((p) => g.r.lives[p.id] > 0);
 
 function round(g, now, rnd) {
   const r = g.r, q = pick(g, 'minoria', QUESTIONS, rnd);
@@ -23,21 +25,21 @@ export function resolve(g) {
   const a = side.a.length, b = side.b.length;
   const minority = a && b && a !== b ? (a < b ? 'a' : 'b') : null;
   const out = minority ? side[minority === 'a' ? 'b' : 'a'].slice() : [];
-  // No votar elimina, salvo que no haya votado nadie.
+  // No votar también cuesta una vida, salvo que no haya votado nadie.
   if (a + b > 0) silent.forEach((id) => out.push(id));
-  out.forEach((id) => { delete r.alive[id]; });
+  out.forEach((id) => { r.lives[id]--; });
   r.stall = out.length ? 0 : r.stall + 1;
   if (minority) g.order.forEach((id) => { if (r.votes[id] === minority) award(g, id, 1); });
-  r.result = { a: side.a, b: side.b, silent, minority, out };
+  r.result = { a: side.a, b: side.b, silent, minority, out, dead: out.filter((id) => !r.lives[id]) };
 }
 
 export default {
   id: 'minoria', name: 'Minoría', min: 3,
-  short: 'Vota lo que votará menos gente. La mayoría cae.',
-  rule: 'Vota lo que creas que votará menos gente. Quien esté en la mayoría, cae.',
+  short: 'Vota lo que votará menos gente. La mayoría pierde una vida.',
+  rule: 'Vota lo que creas que votará menos gente. Quien esté en la mayoría pierde una vida.',
   start(g, now, rnd) {
-    g.r = { round: 0, stall: 0, alive: {}, votes: {}, speaker: null };
-    g.order.forEach((id) => { g.r.alive[id] = true; });
+    g.r = { round: 0, stall: 0, lives: {}, votes: {}, speaker: null };
+    g.order.forEach((id) => { g.r.lives[id] = lives(g.order.length); });
     round(g, now, rnd);
   },
   act(g, id, d) {
@@ -47,7 +49,7 @@ export default {
   },
   acted: (g, id) => g.step === 'vote' && !!g.r.votes[id],
   // Se cierra antes si ya han votado los vivos y los fantasmas conectados.
-  early: (g) => g.step === 'vote' && list(g).every((p) => g.r.votes[p.id] || (!p.online && !g.r.alive[p.id])),
+  early: (g) => g.step === 'vote' && list(g).every((p) => g.r.votes[p.id] || (!p.online && !g.r.lives[p.id])),
   next(g, now, rnd) {
     if (g.step === 'talk') go(g, 'vote', now, TIMES.vote);
     else if (g.step === 'vote') go(g, 'count', now, TIMES.count);
@@ -55,11 +57,11 @@ export default {
     else {
       const live = alive(g);
       // Con dos ya no hay minoría posible, así que ganan juntos.
-      if (g.r.stall >= MAX_STALL) finish(g, live.map((p) => p.id), 'Tres rondas seguidas sin que caiga nadie: pacto perfecto.');
-      else if (live.length <= 2) finish(g, live.map((p) => p.id), g.r.round === 1 ? 'En una sola ronda.' : 'Tras ' + g.r.round + ' rondas en minoría.');
+      if (g.r.stall >= MAX_STALL) finish(g, live.map((p) => p.id), 'Tres rondas seguidas sin que nadie pierda vidas: pacto perfecto.');
+      else if (live.length <= 2) finish(g, live.map((p) => p.id), g.r.round === 1 ? 'En una sola ronda.' : 'Aguantando ' + g.r.round + ' rondas en minoría.');
       else round(g, now, rnd);
     }
   },
   // El sentido del voto no se publica nunca; la opción ganadora, solo cuando ya está en la tele.
-  pub: (g) => ({ q: g.r.q, sp: g.r.speaker, live: alive(g).map((p) => p.id), min: g.step === 'reveal' ? g.r.result.minority : null }),
+  pub: (g) => ({ q: g.r.q, sp: g.r.speaker, lives: g.r.lives, min: g.step === 'reveal' ? g.r.result.minority : null }),
 };

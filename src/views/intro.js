@@ -19,9 +19,9 @@ const GUIDE = {
     steps: [
       [box(6, 8, 54, 44, A) + box(60, 8, 54, 44, B) + dot(33, 30, 10, INK) + box(78, 21, 18, 18, INK) + line('M50 62h20'), 'Salen dos opciones. Hablad, prometed y mentid.'],
       [phone(47, 12, box(50, 17, 20, 17, A) + box(50, 34, 20, 17, B)) + line('M30 60l14 -14m0 10v-10h-10', 5), 'Votad en secreto con un toque.'],
-      [[16, 40, 64].map((x) => person(x, 24, A) + cross(x, 30)).join('') + person(100, 24, B), 'La mayoría cae y la minoría sigue. Ganan los últimos en pie.'],
+      [[16, 40, 64].map((x) => person(x, 24, A) + cross(x, 30)).join('') + person(100, 24, B), 'La mayoría pierde una vida. Ganan los últimos en pie.'],
     ],
-    points: '<b>1 punto</b> por acertar la minoría y <b>3 más</b> por ganar. Quien no vota, cae. Quien cae sigue votando como fantasma.',
+    points: '<b>1 punto</b> por acertar la minoría y <b>3 más</b> por ganar. Quien no vota también pierde una vida. Sin vidas, sigues como fantasma.',
   },
   disimula: {
     steps: [
@@ -45,7 +45,7 @@ const GUIDE = {
       [[14, 47, 80].map((x) => phone(x, 18, dot(x + 13, 40, 7, A))).join('') + word(60, 14, 16, '¡YA!'), 'Tocad todos a la vez, mirando a la tele. Así avanza la barca.'],
       [[14, 47, 80].map((x, i) => phone(x, 18, dot(x + 13, 40, i === 2 ? 3 : 7, i === 2 ? INK : A))).join('') + cross(93, 33), 'Quien va por libre o aporrea no suma.'],
     ],
-    points: 'Elegid a alguien que marque el ritmo en voz alta. Gana la primera barca en llegar: <b>3 puntos</b> por persona.',
+    points: 'Elegid a alguien que marque el ritmo en voz alta. Gana el equipo que llegue primero <b>dos veces</b>: <b>3 puntos</b> por persona.',
   },
 };
 

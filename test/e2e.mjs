@@ -26,7 +26,8 @@ async function open(url, size, init) {
   return page;
 }
 const text = (page, t) => page.getByText(t).first().waitFor();
-const snap = (page, name) => page.screenshot({ path: shots + name + '.png' });
+// Las capturas esperan a que acaben las animaciones de entrada.
+const snap = async (page, name) => { await page.waitForTimeout(350); await page.screenshot({ path: shots + name + '.png' }); };
 // El reloj de la tele va 4 veces más rápido.
 const fast = () => { const now = Date.now.bind(Date), t0 = now(); Date.now = () => t0 + (now() - t0) * 4; };
 const code = (s) => { const n = Number(s.slice(1)); return s[0] + String((n + 1) % 10000).padStart(4, '0'); };
@@ -45,7 +46,7 @@ async function room(game, speed = fast) {
     const p = await open(HOME + '?j=' + id, PHONE);
     await p.fill('#name', name);
     await p.click('text=Entrar');
-    await text(p, 'Estás dentro');
+    await text(p, 'Hola, ');
     return p;
   })));
   await tv.waitForFunction(() => document.querySelectorAll('#people li').length === 6);
@@ -73,13 +74,18 @@ const PLAY = {
     await tv.waitForFunction(() => document.querySelectorAll('#people li').length === 6);
     await begin(host, tv, 'minoria');
     await tv.waitForSelector('.play .clock'); await tv.waitForTimeout(300); await snap(tv, 'minoria-1-hablar');
-    await each(phones, (p) => p.waitForSelector('.ballot'));
-    await snap(tv, 'minoria-2-votar'); await snap(host, 'm2-votar');
-    await each(phones, (p, i) => p.click(i < 1 ? '.a' : '.b'));
-    await tv.waitForSelector('.reveal'); await text(phones[3], 'Has caído'); await text(host, '+1 punto');
-    await tv.waitForTimeout(700); await snap(tv, 'minoria-3-resultado');
-    await text(tv, 'Gana Albert'); await text(host, '¡Has ganado!');
-    await snap(tv, 'minoria-4-final'); await snap(host, 'm3-final');
+    for (let round = 1; round <= 3; round++) {
+      await each(phones, (p) => p.waitForSelector('.ballot'));
+      if (round === 1) { await snap(tv, 'minoria-2-votar'); await snap(host, 'm2-votar'); }
+      await each(phones, (p, i) => p.click(i < 1 ? '.a' : '.b'));
+      await tv.waitForSelector('.reveal');
+      await Promise.all([text(phones[3], round < 3 ? 'Pierdes una vida' : 'Sin vidas'), text(host, '¡En minoría!')]);
+      await tv.waitForTimeout(900); await snap(tv, 'minoria-3-resultado-' + round);
+      if (round === 1) await snap(phones[3], 'm2b-vida');
+      await tv.waitForSelector('.play .clock, .end');
+    }
+    await text(tv, '¡Gana Albert!'); await text(host, '¡Has ganado!');
+    await tv.waitForTimeout(700); await snap(tv, 'minoria-4-final'); await snap(host, 'm3-final');
 
     // Cambiar de juego sin volver a escanear, conservando los puntos.
     await host.click('text=Cambiar de juego'); await snap(host, 'm4-elegir');
@@ -87,7 +93,11 @@ const PLAY = {
     await tv.waitForSelector('.lobby.regata');
     assert.equal(await tv.locator('#people li').count(), 6);
     // Un móvil que recarga conserva su sitio; una segunda tele toma el relevo.
-    await phones[4].reload(); await text(phones[4], 'Estás dentro');
+    await phones[4].reload(); await text(phones[4], 'Hola, ');
+    await snap(phones[4], 'm4b-sala');
+    const look = () => phones[4].evaluate(() => document.querySelector('.face').innerHTML), first = await look();
+    await phones[4].click('text=Cambiar de personaje');
+    await phones[4].waitForFunction((old) => document.querySelector('.face').innerHTML !== old, first);
     const tv2 = await open(HOME + id, TV);
     await tv2.waitForSelector('.lobby.regata');
     await tv2.waitForFunction(() => document.querySelectorAll('#people li').length === 6);
@@ -102,9 +112,16 @@ const PLAY = {
     for (let round = 1; round <= 4; round++) {
       await text(tv, 'Mirad el móvil');
       await each(phones, (p) => p.waitForSelector('.paper h1'));
+      if (round === 2) {
+        await host.click('text=Opciones'); await snap(host, 'md-opciones'); await host.click('text=Pausar');
+        await tv.waitForSelector('.paused'); await text(phones[2], 'En pausa'); await tv.waitForTimeout(3500);
+        await snap(tv, 'disimula-6-pausa');
+        await host.click('text=Seguir jugando'); await tv.waitForSelector('#app:not(.paused)');
+        await each(phones, (p) => p.waitForFunction(() => !/En pausa/.test(document.body.innerText)));
+      }
       const read = await each(phones, (p) => p.textContent('h1'));
-      const imp = read.indexOf('Disimula');
-      assert.ok(imp >= 0 && read.filter((t) => t === 'Disimula').length === 1);
+      const imp = read.findIndex((t) => t.startsWith('Disimula'));
+      assert.ok(imp >= 0 && read.filter((t) => t.startsWith('Disimula')).length === 1);
       assert.equal(new Set(read).size, 2);
       if (round === 1) { await snap(tv, 'disimula-1-mirad'); await snap(phones[(imp + 1) % 6], 'm5-escena'); await snap(phones[imp], 'm6-impostor'); }
       await text(tv, '¡Actuad!');
@@ -113,12 +130,14 @@ const PLAY = {
       if (round === 1) { await snap(tv, 'disimula-3-votad'); await snap(host, 'm7-acusar'); }
       const name = ['Albert'].concat(NAMES)[imp];
       await each(phones, (p, i) => (i === imp ? p.locator('.roster button').first().click() : p.click('.roster button:has-text("' + name + '")')));
-      await text(tv, 'Era ' + name); await text(tv, 'Pillado.'); await text(phones[imp], 'Te han pillado');
+      await text(tv, 'Vuestras sospechas'); await tv.waitForTimeout(300); if (round === 1) await snap(tv, 'disimula-3b-sospechas');
+      await text(tv, '¡' + name + '!'); await text(tv, '¡Le habéis pillado!'); await text(phones[imp], 'Te han pillado');
+      await tv.waitForTimeout(500);
       if (round === 1) await snap(tv, 'disimula-4-resultado');
     }
-    await tv.waitForSelector('.end'); await snap(tv, 'disimula-5-final');
-    await host.click('text=Terminar');
-    await text(tv, 'Partida terminada'); await each(phones, (p) => text(p, 'Partida terminada'));
+    await tv.waitForSelector('.end'); await tv.waitForTimeout(800); await snap(tv, 'disimula-5-final');
+    await host.click('text=Terminar por hoy'); await host.click('text=Toca otra vez');
+    await text(tv, '¡Hasta la próxima!'); await each(phones, (p) => text(p, '¡Hasta la próxima!'));
   },
 
   async apuestas() {
@@ -133,7 +152,8 @@ const PLAY = {
       let first = true;
       for (const [i, p] of phones.entries()) if (role[i] === 'bet') { await p.click(first ? '.a' : '.b'); first = false; }
       const judge = phones[role.indexOf('judge')];
-      await tv.waitForSelector('#secs'); await tv.waitForTimeout(200);
+      await tv.waitForSelector('#secs'); await tv.waitForTimeout(600);
+      if (round === 1) { await judge.waitForSelector('.more'); await snap(judge, 'm9b-juez'); }
       if (round === 1) await snap(tv, 'apuestas-2-duelo');
       await judge.click('.a');
       await tv.waitForSelector('.reveal'); await text(tv, 'Apuesta doble');
@@ -141,14 +161,24 @@ const PLAY = {
       await tv.waitForTimeout(700); if (round === 1) await snap(tv, 'apuestas-3-resultado');
       await tv.waitForSelector('.topic, .end');
     }
-    await tv.waitForSelector('.end'); await snap(tv, 'apuestas-4-final');
+    await tv.waitForSelector('.end'); await tv.waitForTimeout(800); await snap(tv, 'apuestas-4-final');
+    // Quien dirige se queda sin batería: otra persona coge el relevo y sigue la fiesta.
+    await host.context().close();
+    await phones[1].click('text=Dirigir yo la partida');
+    await phones[1].click('text=Cambiar de juego'); await phones[1].click('[data-game=minoria]');
+    await tv.waitForSelector('.lobby.minoria');
+    // Dejar a medias una partida devuelve a la sala.
+    await phones[1].click('[data-do=start]'); await phones[1].click('text=Saltar explicación');
+    await tv.waitForSelector('.play .clock');
+    await phones[1].click('text=Opciones'); await phones[1].click('text=Dejar esta partida');
+    await tv.waitForSelector('.lobby.minoria');
   },
 
   // A velocidad real: lo que se prueba es que los toques lleguen dentro de la misma palada.
   async regata() {
     const { host, tv, phones } = await room('regata', null);
     await begin(host, tv, 'regata');
-    await tv.waitForSelector('.crew'); await snap(tv, 'regata-1-equipos');
+    await tv.waitForSelector('.lanes .crowd'); await snap(tv, 'regata-1-equipos');
     await each(phones, (p) => p.waitForSelector('.oar')); await snap(host, 'ma-equipo');
     const team = await each(phones, (p) => p.getAttribute('main', 'class'));
     const mine = team[0], good = phones.filter((_, i) => team[i] === mine), bad = phones.filter((_, i) => team[i] !== mine);
@@ -162,13 +192,14 @@ const PLAY = {
       const next = Math.ceil((Date.now() + 200) / 1000) * 1000 - Date.now();
       setTimeout(() => { hit(); setInterval(hit, ms); }, next);
     }, every));
-    await Promise.all([row(good, 1000), row(bad.slice(0, 2), 1000), row(bad.slice(2), 230)]);
-    await tv.waitForTimeout(12000); await snap(tv, 'regata-2-carrera');
+    await Promise.all([row(good, 900), row(bad.slice(0, 2), 900), row(bad.slice(2), 230)]);
+    await tv.waitForTimeout(9000); await snap(tv, 'regata-2-carrera');
     const x = await tv.evaluate(() => [0, 1].map((i) => parseFloat(document.getElementById('boat' + i).style.left)));
     const [a, b] = mine.includes(' c') ? x : x.reverse();
-    assert.ok(a > 20 && a > b * 1.4, 'avance ' + x);
-    await tv.waitForSelector('.end', { timeout: 60000 }); await snap(tv, 'regata-3-final');
-    await text(host, '¡Has ganado!');
+    assert.ok(a > 15 && a > b * 1.4, 'avance ' + x);
+    await tv.waitForFunction(() => /¡Gana el equipo/.test(document.body.innerText), null, { timeout: 40000 });
+    await snap(tv, 'regata-3-meta'); await text(host, '¡Carrera ganada!');
+    await text(tv, 'Carrera 2.'); await snap(tv, 'regata-4-revancha');
   },
 };
 

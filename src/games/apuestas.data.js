@@ -2,6 +2,9 @@
 export const DUELS = [
   ['Aguantar a la pata coja con los ojos cerrados', 45], ['Miraros a los ojos: pierde quien ría', 45],
   ['Miraros a los ojos: pierde quien parpadee', 40], ['Aguantar un cojín en la cabeza sin manos', 45],
+  ['Decir más villancicos', 30], ['Hacer el mejor sonido de animal', 25], ['Aguantar sin decir ni sí ni no mientras os preguntan', 45],
+  ['Andar más despacio de una pared a otra', 45], ['Hacer la torre más alta con lo que haya en la mesa', 45],
+  ['Imitar mejor a un robot', 25], ['Decir más cosas de color rojo', 30],
   ['Decir más animales que empiecen por C', 30], ['Decir más ríos', 30], ['Decir más nombres de personas con M', 25],
   ['Imitar mejor a alguien de la sala', 40], ['Piedra, papel o tijera al mejor de cinco', 30],
   ['Cantar la nota más larga', 30], ['Decir más cosas que hay en una nevera', 30], ['Hacer el mejor animal con el cuerpo', 30],
