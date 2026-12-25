@@ -1,1 +1,33 @@
-# partygames
+# Party Games
+
+Juegos de grupo para una tele y los móviles de toda la sala: https://acroca.com/partygames/
+
+1. Alguien abre la web en su móvil, elige juego y crea la partida.
+2. El móvil enseña una dirección corta (`acroca.com/partygames/12345`) que se escribe en el navegador de la tele.
+3. La tele enseña un QR y todo el mundo lo escanea.
+4. Al acabar, quien creó la partida puede repetir o cambiar de juego. La gente y los puntos se conservan.
+
+## Juegos
+
+| Juego | Desde | Cómo va |
+| --- | --- | --- |
+| Minoría | 3 | Dos opciones por ronda. Sobrevive quien vota la menos votada. |
+| Disimula | 4 | Todos actúan a la vez una escena secreta, menos los impostores, que no la conocen. |
+| Hagan apuestas | 4 | Dos personas se baten en un duelo real y los demás apuestan. |
+| Regata | 4 | Por equipos: la barca avanza si todos tocan a la vez. |
+
+## Desarrollo
+
+```
+npm install
+npm run dev        # http://localhost:8080/partygames/ con broker local
+npm test           # reglas
+npm run test:e2e   # los cuatro juegos con una tele y 6 móviles cada uno; capturas en test/shots
+npm run build      # dist/
+```
+
+Cada push a `main` publica en GitHub Pages (Settings > Pages > Source: GitHub Actions).
+
+## Red
+
+GitHub Pages solo sirve archivos, así que la tele y los móviles se comunican por un broker MQTT público (EMQX, con Mosquitto de reserva). Son servicios de prueba, sin garantías, y cualquiera puede leer lo que pasa por ellos: solo viajan nombres y jugadas. Antes de abrir los juegos al público conviene un broker propio; se cambia en `src/net.js`.

@@ -1,0 +1,28 @@
+# Party Games
+
+Juegos web en español para una tele y muchos móviles. Ver README.md para los juegos y los comandos.
+
+## Principios
+- El móvil se mira lo mínimo: como mucho un toque por paso (Regata es un botón que no hace falta mirar). Todo lo demás pasa en la tele o en la sala.
+- La opción A es siempre coral con círculo y la B celeste con cuadrado, en la tele y en el móvil.
+- Los móviles no muestran un resultado antes que la tele.
+
+## Estructura
+- `src/room.js`: la sala (jugadores, puntos, juego en marcha). `src/tv.js` la ejecuta: la tele tiene el estado y el reloj, y publica a los móviles.
+- `src/phone.js`: pinta lo que dice la tele y reenvía lo que aún no se refleja.
+- `src/net.js`: MQTT. La primera cifra del código de sala elige el broker.
+- `src/games/<juego>.js`: reglas, sin DOM ni red. `<juego>.data.js`: contenido.
+- `src/views/<juego>.js`: qué pintan la tele (`tv[paso]`) y el móvil (`phone`).
+- `scripts/build.mjs`: un solo HTML, copiado como `404.html` para que `/partygames/12345` funcione en Pages.
+
+## Añadir un juego
+1. Reglas en `src/games/`: `id, name, min, short, rule, start, act, acted, early, next, pub` (y `joined` si alguien puede entrar a media partida). `acted` solo es cierto durante el paso en el que se toca.
+2. Vistas en `src/views/`: `tv`, `phone`, `cue` y, si hacen falta, `voted` y `live`.
+3. Registrarlo en `src/room.js` y `src/views/index.js`, y darle color en `style.css`.
+4. Tests en `test/games.test.mjs` y una partida en `test/e2e.mjs`.
+
+## Límites
+- Hay teles con Chromium 53: en CSS nada de grid, gap, clamp ni inset; en JS nada que esbuild no transpile (`padStart`, `Object.values`, `Array.flat`).
+- Sin servidor propio: tiene que funcionar servido como archivos estáticos.
+
+Antes de subir cambios: `npm test` y `npm run test:e2e`.

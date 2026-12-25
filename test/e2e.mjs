@@ -1,0 +1,177 @@
+// Los cuatro juegos a la vez, cada uno con su tele y sus móviles (Chromium), contra el broker local.
+// CHROME=/ruta/a/chrome npm run test:e2e [minoria disimula apuestas regata]
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+import { serve } from '../scripts/dev.mjs';
+
+const executablePath = [process.env.CHROME, '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', '/usr/bin/google-chrome'].find((p) => p && existsSync(p));
+const shots = fileURLToPath(new URL('./shots/', import.meta.url));
+mkdirSync(shots, { recursive: true });
+const NAMES = ['Marta', 'Leo', 'Abuela Carmen', 'Ñaki', 'Sofía'];
+const HOME = 'http://localhost:8090/partygames/';
+const PHONE = { width: 390, height: 844 }, TV = { width: 1920, height: 1080 };
+const stop = await serve(8090);
+const browser = await chromium.launch({ executablePath });
+const errors = [];
+
+async function open(url, size, init) {
+  const ctx = await browser.newContext({ viewport: size, hasTouch: size === PHONE, isMobile: size === PHONE });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(20000);
+  page.on('pageerror', (e) => errors.push(url + ' ' + e.message));
+  if (init) await page.addInitScript(init);
+  await page.goto(url);
+  return page;
+}
+const text = (page, t) => page.getByText(t).first().waitFor();
+const snap = (page, name) => page.screenshot({ path: shots + name + '.png' });
+// El reloj de la tele va 4 veces más rápido.
+const fast = () => { const now = Date.now.bind(Date), t0 = now(); Date.now = () => t0 + (now() - t0) * 4; };
+const code = (s) => { const n = Number(s.slice(1)); return s[0] + String((n + 1) % 10000).padStart(4, '0'); };
+
+async function room(game, speed = fast) {
+  const host = await open(HOME, PHONE);
+  await host.fill('#name', 'Albert');
+  if (game === 'minoria') await snap(host, 'm0-portada');
+  await host.click('[data-game=' + game + ']');
+  await text(host, 'Abre esto en la tele');
+  const id = await host.textContent('.url b');
+  if (game === 'minoria') await snap(host, 'm1-url-tele');
+  const tv = await open(HOME + id, TV, speed);
+  await tv.waitForSelector('.lobby.' + game);
+  const phones = [host].concat(await Promise.all(NAMES.map(async (name) => {
+    const p = await open(HOME + '?j=' + id, PHONE);
+    await p.fill('#name', name);
+    await p.click('text=Entrar');
+    await text(p, 'Estás dentro');
+    return p;
+  })));
+  await tv.waitForFunction(() => document.querySelectorAll('#people li').length === 6);
+  await tv.waitForTimeout(400);
+  await snap(tv, game + '-0-sala');
+  return { id, host, tv, phones };
+}
+const begin = (host) => host.click('[data-do=start]');
+const each = (list, fn) => Promise.all(list.map(fn));
+
+const PLAY = {
+  async minoria() {
+    const { id, host, tv, phones } = await room('minoria');
+    const lost = await open(HOME + code(id), TV);
+    await text(lost, 'No encuentro la partida');
+    await lost.context().close();
+    await tv.reload();
+    await tv.waitForFunction(() => document.querySelectorAll('#people li').length === 6);
+    await begin(host);
+    await tv.waitForSelector('.play .clock'); await tv.waitForTimeout(300); await snap(tv, 'minoria-1-hablar');
+    await each(phones, (p) => p.waitForSelector('.ballot'));
+    await snap(tv, 'minoria-2-votar'); await snap(host, 'm2-votar');
+    await each(phones, (p, i) => p.click(i < 1 ? '.a' : '.b'));
+    await tv.waitForSelector('.reveal'); await text(phones[3], 'Has caído'); await text(host, '+1 punto');
+    await tv.waitForTimeout(700); await snap(tv, 'minoria-3-resultado');
+    await text(tv, 'Gana Albert'); await text(host, '¡Has ganado!');
+    await snap(tv, 'minoria-4-final'); await snap(host, 'm3-final');
+
+    // Cambiar de juego sin volver a escanear, conservando los puntos.
+    await host.click('text=Cambiar de juego'); await snap(host, 'm4-elegir');
+    await host.click('[data-game=regata]');
+    await tv.waitForSelector('.lobby.regata');
+    assert.equal(await tv.locator('#people li').count(), 6);
+    // Un móvil que recarga conserva su sitio; una segunda tele toma el relevo.
+    await phones[4].reload(); await text(phones[4], 'Estás dentro');
+    const tv2 = await open(HOME + id, TV);
+    await tv2.waitForSelector('.lobby.regata');
+    await tv2.waitForFunction(() => document.querySelectorAll('#people li').length === 6);
+    await text(tv, 'La partida sigue en otra pantalla');
+    await tv2.context().close();
+    await text(host, 'La tele se ha desconectado');
+  },
+
+  async disimula() {
+    const { host, tv, phones } = await room('disimula');
+    await begin(host);
+    for (let round = 1; round <= 4; round++) {
+      await text(tv, 'Mirad el móvil');
+      await each(phones, (p) => p.waitForSelector('.paper h1'));
+      const read = await each(phones, (p) => p.textContent('h1'));
+      const imp = read.indexOf('Disimula');
+      assert.ok(imp >= 0 && read.filter((t) => t === 'Disimula').length === 1);
+      assert.equal(new Set(read).size, 2);
+      if (round === 1) { await snap(tv, 'disimula-1-mirad'); await snap(phones[(imp + 1) % 6], 'm5-escena'); await snap(phones[imp], 'm6-impostor'); }
+      await text(tv, '¡Actuad!');
+      if (round === 1) await snap(tv, 'disimula-2-actuad');
+      await each(phones, (p) => p.waitForSelector('.roster'));
+      if (round === 1) { await snap(tv, 'disimula-3-votad'); await snap(host, 'm7-acusar'); }
+      const name = ['Albert'].concat(NAMES)[imp];
+      await each(phones, (p, i) => (i === imp ? p.locator('.roster button').first().click() : p.click('.roster button:has-text("' + name + '")')));
+      await text(tv, 'Era ' + name); await text(tv, 'Pillado.'); await text(phones[imp], 'Te han pillado');
+      if (round === 1) await snap(tv, 'disimula-4-resultado');
+    }
+    await tv.waitForSelector('.end'); await snap(tv, 'disimula-5-final');
+    await host.click('text=Terminar');
+    await text(tv, 'Partida terminada'); await each(phones, (p) => text(p, 'Partida terminada'));
+  },
+
+  async apuestas() {
+    const { host, tv, phones } = await room('apuestas');
+    await begin(host);
+    for (let round = 1; round <= 3; round++) {
+      await tv.waitForSelector('.topic');
+      await each(phones, (p) => p.waitForFunction(() => /Te toca|Arbitras|¿Quién ganará/.test(document.body.innerText)));
+      const role = await each(phones, (p) => p.evaluate(() => (/Te toca/.test(document.body.innerText) ? 'duo' : /Arbitras/.test(document.body.innerText) ? 'judge' : 'bet')));
+      assert.deepEqual(role.slice().sort(), ['bet', 'bet', 'bet', 'duo', 'duo', 'judge']);
+      if (round === 1) { await snap(tv, 'apuestas-1-apostad'); await snap(phones[role.indexOf('bet')], 'm8-apostar'); await snap(phones[role.indexOf('duo')], 'm9-duelo'); }
+      let first = true;
+      for (const [i, p] of phones.entries()) if (role[i] === 'bet') { await p.click(first ? '.a' : '.b'); first = false; }
+      const judge = phones[role.indexOf('judge')];
+      await tv.waitForSelector('#secs'); await tv.waitForTimeout(200);
+      if (round === 1) await snap(tv, 'apuestas-2-duelo');
+      await judge.click('.a');
+      await tv.waitForSelector('.reveal'); await text(tv, 'Apuesta doble');
+      await Promise.all([text(phones[role.indexOf('bet')], '¡Acertaste!'), text(phones[role.lastIndexOf('bet')], 'Has fallado')]);
+      await tv.waitForTimeout(700); if (round === 1) await snap(tv, 'apuestas-3-resultado');
+      await tv.waitForSelector('.topic, .end');
+    }
+    await tv.waitForSelector('.end'); await snap(tv, 'apuestas-4-final');
+  },
+
+  // A velocidad real: lo que se prueba es que los toques lleguen dentro de la misma palada.
+  async regata() {
+    const { host, tv, phones } = await room('regata', null);
+    await begin(host);
+    await tv.waitForSelector('.crew'); await snap(tv, 'regata-1-equipos');
+    await each(phones, (p) => p.waitForSelector('.oar')); await snap(host, 'ma-equipo');
+    const team = await each(phones, (p) => p.getAttribute('main', 'class'));
+    const mine = team[0], good = phones.filter((_, i) => team[i] === mine), bad = phones.filter((_, i) => team[i] !== mine);
+    assert.equal(good.length, 3);
+    await each(phones, (p) => p.waitForSelector('[data-tap]'));
+    await snap(host, 'mb-remar');
+    await tv.waitForTimeout(3300);
+    // Un equipo rema a la vez; en el otro, uno va por libre.
+    const row = (list, every) => each(list, (p) => p.evaluate((ms) => {
+      const hit = () => { const el = document.querySelector('[data-tap]'); if (el) el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); };
+      const next = Math.ceil((Date.now() + 200) / 1000) * 1000 - Date.now();
+      setTimeout(() => { hit(); setInterval(hit, ms); }, next);
+    }, every));
+    await Promise.all([row(good, 1000), row(bad.slice(0, 2), 1000), row(bad.slice(2), 230)]);
+    await tv.waitForTimeout(12000); await snap(tv, 'regata-2-carrera');
+    const x = await tv.evaluate(() => [0, 1].map((i) => parseFloat(document.getElementById('boat' + i).style.left)));
+    const [a, b] = mine.includes(' c') ? x : x.reverse();
+    assert.ok(a > 20 && a > b * 1.4, 'avance ' + x);
+    await tv.waitForSelector('.end', { timeout: 60000 }); await snap(tv, 'regata-3-final');
+    await text(host, '¡Has ganado!');
+  },
+};
+
+const wanted = process.argv.slice(2).filter((k) => PLAY[k]);
+let failed = 0;
+try {
+  await each(wanted.length ? wanted : Object.keys(PLAY), (k) => PLAY[k]().then(() => console.log('ok ' + k), (e) => { failed++; console.log('FALLA ' + k + ': ' + e.stack.split('\n').slice(0, 6).join('\n')); }));
+  if (errors.length) { failed++; console.log(errors.join('\n')); }
+} finally {
+  await browser.close();
+  stop();
+}
+process.exit(failed ? 1 : 0);
