@@ -190,6 +190,33 @@ test('regata: remar descoordinados avanza menos; al agotar el tiempo gana quien 
   assert.deepEqual(s.g.winners.slice().sort(), t0.ids.slice().sort());
 });
 
+test('regata: cuenta cuándo se toca, no cuándo llega', () => {
+  const s = setup('regata', 8), t = s.g.r.teams[0], [a, b, c, d] = t.ids;
+  const send = (id, at, delay) => ({ id, at, now: at + delay });
+  const deliver = (list) => list.sort((x, y) => x.now - y.now).forEach((m) => { s.now = m.now; R.tick(s.g, m.now, rnd); R.act(s.g, m.id, { n: s.g.serial, at: m.at }, m.now); R.tick(s.g, m.now, rnd); });
+  s.to('race'); const go = s.now + B.COUNTDOWN;
+  // Todos tocan casi a la vez, pero los avisos llegan con retrasos de 30 a 900 ms y desordenados.
+  const msgs = [];
+  for (let k = 0; k < 10; k++) { const at = go + 100 + k * 1000; msgs.push(send(a, at, 900), send(b, at + 60, 30), send(c, at + 90, 300), send(d, at + 120, 600)); }
+  deliver(msgs);
+  assert.ok(Math.abs(t.x - 10 / B.STROKES) < 1e-9, 'avance ' + t.x);
+  assert.equal(t.last.hit, 4);
+  // Un móvil sin reloj ajustado sigue valiendo, y uno que dice tocar en el futuro o hace mucho no hace trampa.
+  const x = t.x;
+  s.now += 3000; R.act(s.g, a, { n: s.g.serial }, s.now); R.act(s.g, b, { n: s.g.serial, at: s.now + 9999 }, s.now); R.act(s.g, c, { n: s.g.serial, at: 0 }, s.now); R.act(s.g, d, { n: s.g.serial }, s.now);
+  R.tick(s.g, s.now + 800, rnd);
+  assert.equal(t.last.hit, 3); assert.ok(t.x > x);
+});
+
+test('regata: llegar tarde a una palada no castiga la siguiente, pero aporrear sí', () => {
+  const s = setup('regata', 8), t = s.g.r.teams[0], [a, b, c, d] = t.ids;
+  s.to('race'); s.now += B.COUNTDOWN;
+  [a, b, c].forEach((id) => s.act(id)); s.now += B.WINDOW + 50; s.act(d); s.act(a);
+  s.now += B.REST; R.tick(s.g, s.now, rnd); assert.equal(t.last.hit, 3);
+  [a, b, c, d].forEach((id) => s.act(id)); R.tick(s.g, s.now, rnd);
+  assert.deepEqual(t.last.ids.slice().sort(), [b, c, d].sort());
+});
+
 test('sala: nombres repetidos, salidas, bloqueos y mínimos', () => {
   const g = R.newRoom('10001', 'x', 'no-existe');
   assert.equal(g.game, 'minoria');

@@ -7,7 +7,7 @@ export const rounds = (n) => Math.max(3, Math.min(8, Math.ceil(n / 2)));
 function round(g, now, rnd) {
   const r = g.r, on = g.order.filter((id) => isOn(g, id));
   const by = (key) => (x, y) => (r[key][x] || 0) - (r[key][y] || 0);
-  // Compite quien menos ha competido y arbitra quien menos ha arbitrado.
+  // Compite quien menos ha competido y es jurado quien menos lo ha sido.
   const pool = shuffle(on.length >= 4 ? on : g.order, rnd).sort(by('duels'));
   r.duo = pool.slice(0, 2);
   r.judge = pool.slice(2).sort(by('judged'))[0];

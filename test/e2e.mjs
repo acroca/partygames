@@ -16,12 +16,12 @@ const stop = await serve(8090);
 const browser = await chromium.launch({ executablePath });
 const errors = [];
 
-async function open(url, size, init) {
+async function open(url, size, init, arg) {
   const ctx = await browser.newContext({ viewport: size, hasTouch: size === PHONE, isMobile: size === PHONE });
   const page = await ctx.newPage();
   page.setDefaultTimeout(20000);
   page.on('pageerror', (e) => errors.push(url + ' ' + e.message));
-  if (init) await page.addInitScript(init);
+  if (init) await page.addInitScript(init, arg);
   await page.goto(url);
   return page;
 }
@@ -30,9 +30,25 @@ const text = (page, t) => page.getByText(t).first().waitFor();
 const snap = async (page, name) => { await page.waitForTimeout(350); await page.screenshot({ path: shots + name + '.png' }); };
 // El reloj de la tele va 4 veces más rápido.
 const fast = () => { const now = Date.now.bind(Date), t0 = now(); Date.now = () => t0 + (now() - t0) * 4; };
+// Un móvil con mala conexión: todo lo que envía y recibe llega `lag` ms tarde (±20 %) y en orden.
+const slow = (lag) => {
+  const Raw = window.WebSocket;
+  const pipe = (fn) => {
+    const queue = []; let last = 0;
+    const run = () => { while (queue.length && queue[0][0] <= performance.now()) fn(queue.shift()[1]); if (queue.length) setTimeout(run, Math.max(1, queue[0][0] - performance.now())); };
+    return (x) => { last = Math.max(last, performance.now() + lag * (0.8 + Math.random() * 0.4)); queue.push([last, x]); if (queue.length === 1) setTimeout(run, last - performance.now()); };
+  };
+  window.WebSocket = function (url, protocols) {
+    const ws = new Raw(url, protocols), send = ws.send.bind(ws); let handler = null;
+    ws.send = pipe((x) => { if (ws.readyState === 1) send(x); });
+    ws.addEventListener('message', pipe((e) => handler && handler(e)));
+    Object.defineProperty(ws, 'onmessage', { set(f) { handler = f; }, get() { return handler; } });
+    return ws;
+  };
+};
 const code = (s) => { const n = Number(s.slice(1)); return s[0] + String((n + 1) % 10000).padStart(4, '0'); };
 
-async function room(game, speed = fast) {
+async function room(game, speed = fast, lag = 0) {
   const host = await open(HOME, PHONE);
   await host.fill('#name', 'Albert');
   if (game === 'minoria') await snap(host, 'm0-portada');
@@ -42,8 +58,8 @@ async function room(game, speed = fast) {
   if (game === 'minoria') await snap(host, 'm1-url-tele');
   const tv = await open(HOME + id, TV, speed);
   await tv.waitForSelector('.lobby.' + game);
-  const phones = [host].concat(await Promise.all(NAMES.map(async (name) => {
-    const p = await open(HOME + '?j=' + id, PHONE);
+  const phones = [host].concat(await Promise.all(NAMES.map(async (name, i) => {
+    const p = await open(HOME + '?j=' + id, PHONE, lag ? slow : null, lag * (i + 1));
     await p.fill('#name', name);
     await p.click('text=Entrar');
     await text(p, 'Hola, ');
@@ -62,7 +78,8 @@ async function begin(host, tv, game) {
     // El vídeo se para con la pausa y sigue después.
     const frame = () => tv.evaluate(() => document.querySelector('.film').innerHTML);
     await host.click('text=Opciones'); await host.click('text=Pausar'); await tv.waitForSelector('.paused');
-    const still = await frame(); await tv.waitForTimeout(500); assert.equal(await frame(), still);
+    await tv.waitForTimeout(150); const still = await frame(); await tv.waitForTimeout(500);
+    assert.ok(await frame() === still, 'el vídeo sigue moviéndose en pausa');
     await host.click('text=Seguir jugando'); await tv.waitForSelector('#app:not(.paused)');
     await tv.waitForFunction((old) => document.querySelector('.film').innerHTML !== old, still);
   }
@@ -153,8 +170,8 @@ const PLAY = {
     await begin(host, tv, 'apuestas');
     for (let round = 1; round <= 3; round++) {
       await tv.waitForSelector('.topic');
-      await each(phones, (p) => p.waitForFunction(() => /Te toca|Arbitras|¿Quién ganará/.test(document.body.innerText)));
-      const role = await each(phones, (p) => p.evaluate(() => (/Te toca/.test(document.body.innerText) ? 'duo' : /Arbitras/.test(document.body.innerText) ? 'judge' : 'bet')));
+      await each(phones, (p) => p.waitForFunction(() => /Te toca|Eres el jurado|¿Quién ganará/.test(document.body.innerText)));
+      const role = await each(phones, (p) => p.evaluate(() => (/Te toca/.test(document.body.innerText) ? 'duo' : /Eres el jurado/.test(document.body.innerText) ? 'judge' : 'bet')));
       assert.deepEqual(role.slice().sort(), ['bet', 'bet', 'bet', 'duo', 'duo', 'judge']);
       if (round === 1) { await snap(tv, 'apuestas-1-apostad'); await snap(phones[role.indexOf('bet')], 'm8-apostar'); await snap(phones[role.indexOf('duo')], 'm9-duelo'); }
       let first = true;
@@ -182,9 +199,9 @@ const PLAY = {
     await tv.waitForSelector('.lobby.minoria');
   },
 
-  // A velocidad real: lo que se prueba es que los toques lleguen dentro de la misma palada.
+  // A velocidad real y con móviles que tardan de 0 a 500 ms: cuenta cuándo se toca, no cuándo llega.
   async regata() {
-    const { host, tv, phones } = await room('regata', null);
+    const { host, tv, phones } = await room('regata', null, 100);
     await begin(host, tv, 'regata');
     await tv.waitForSelector('.lanes .crowd'); await snap(tv, 'regata-1-equipos');
     await each(phones, (p) => p.waitForSelector('.oar')); await snap(host, 'ma-equipo');

@@ -14,6 +14,9 @@ export function startPhone(room) {
   // Lo último que ha tocado esta persona y cómo estaba el juego justo antes del resultado.
   let sent = null, before = null;
 
+  // Últimas medidas del reloj de la tele: [lo que tardó en ir y volver, diferencia con el nuestro].
+  const clocks = [];
+
   document.documentElement.className = 'phone';
   const back = () => { if (!document.hidden) { awake(); if (net && !closed) net.nudge(); } };
   document.addEventListener('visibilitychange', back);
@@ -81,7 +84,7 @@ export function startPhone(room) {
       will: { topic: room + '/in', data: { t: 'bye', id: me.id, c: conn } },
       onUp(api) {
         up = true;
-        ['state', 'tv'].concat('ask').forEach((t) => api.sub(room + '/' + t));
+        ['state', 'tv', 'ask', 'pong/' + me.id].forEach((t) => api.sub(room + '/' + t));
         if (me.owner) vouch(); else api.pub(room + '/ask', {});
         render();
       },
@@ -89,6 +92,7 @@ export function startPhone(room) {
       onMessage(topic, d) {
         if (!d) return;
         if (topic === room + '/ask') { if (me.owner || (st && st.host === me.id)) vouch(); return; }
+        if (topic === room + '/pong/' + me.id) { clock(d); return; }
         if (topic === room + '/tv') { if (!d.on && st && st.tv === d.inst) tvOn = false; }
         else if (topic === room + '/state') {
           if (d.end) { finish(); return; }
@@ -112,6 +116,15 @@ export function startPhone(room) {
   function vouch() { net.pub(room + '/host', { id: me.owner ? me.id : st.owner, game: me.game, st: st && { game: st.game, n: st.n, host: st.host, players: st.players } }); }
   const pending = () => sent && sent.n === st.n && sent.step === st.step;
 
+  // La medida más rápida es la más fiable: el error es, como mucho, la mitad de lo que tardó.
+  function clock(d) {
+    const now = Date.now(), trip = now - d.at;
+    if (!(trip >= 0 && trip < 5000)) return;
+    clocks.push([trip, d.now + trip / 2 - now]);
+    if (clocks.length > 12) clocks.shift();
+  }
+  const tvTime = () => (clocks.length ? Math.round(Date.now() + clocks.slice().sort((a, b) => a[0] - b[0])[0][1]) : undefined);
+
   // Reenvía lo que la tele aún no refleja: así no importa si se pierde un mensaje.
   function sync() {
     if (!net || !up || closed) return;
@@ -120,6 +133,7 @@ export function startPhone(room) {
     const p = mine();
     if (!p || !p[3]) send({ t: 'join', name: me.name, c: conn });
     if (p) seen = true;
+    if (st.phase === 'play' && VIEWS[st.game].timed) send({ t: 'ping', at: Date.now() });
     if (p && pending() && !p[4]) send(Object.assign({ t: 'act', n: st.n }, sent.d));
   }
 
@@ -201,7 +215,7 @@ export function startPhone(room) {
   root.addEventListener(window.PointerEvent ? 'pointerdown' : 'touchstart', (e) => {
     const el = target(e, 'data-tap');
     if (!el || !st) return;
-    send({ t: 'act', n: st.n });
+    send({ t: 'act', n: st.n, at: tvTime() });
     el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit');
   });
 

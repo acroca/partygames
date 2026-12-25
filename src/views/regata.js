@@ -12,6 +12,8 @@ const race = (g) => lanes(g, (t, i) => '<div class="water">' + boat(g, t, i) + '
 const seen = {};
 
 export default {
+  // Cada toque lleva la hora a la que se hizo.
+  timed: true,
   tv: {
     teams: (g) => play(lanes(g, (t) => crowd(g, t.ids)),
       band(clock + say(g.r.race === 1 ? '<b>Sentaos con vuestro equipo</b> y elegid quién marca el ritmo.' : '<b>Carrera ' + g.r.race + '.</b> Coged aire, que volvéis a salir.') + facts('Gana quien llegue', 'primero dos veces'))),
@@ -31,7 +33,7 @@ export default {
         const id = r.getAttribute('data-id');
         r.className = 'rower' + ((open ? t.stroke.taps[id] : t.last && t.stroke && now - t.stroke.at < 800 && t.last.ids.indexOf(id) >= 0) ? ' hit' : '');
       });
-      const key = g.serial + ':' + t.strokes;
+      const key = g.serial + ':' + t.strokes + ':' + (t.last && t.last.hit);
       if (seen[i] === key) return;
       seen[i] = key;
       const all = t.last && t.last.hit === t.last.of;

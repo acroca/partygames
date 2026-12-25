@@ -99,6 +99,8 @@ export function startTv(code) {
   function input(d) {
     const id = String(d.id || '').slice(0, 24), mine = id === g.hostId, now = Date.now();
     if (!id) return;
+    // Con esto cada móvil calcula qué hora es en la tele (ver phone.js).
+    if (d.t === 'ping') { net.pub(code + '/pong/' + id, { at: d.at, now }); return; }
     if (d.t === 'act') { if (!R.act(g, id, d, now)) return; }
     else if (d.t === 'join') { const fresh = !g.players[id]; R.join(g, id, d.name, d.c); if (fresh) sound.play('pop'); }
     else if (d.t === 'bye') R.drop(g, id, d.c, now);
