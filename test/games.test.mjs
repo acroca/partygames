@@ -12,6 +12,8 @@ function setup(game, n, random = rnd) {
   for (let i = 0; i < n; i++) R.join(g, 'p' + i, 'J' + i);
   const s = { g, now: 0 };
   assert.equal(R.start(g, 0, random), true);
+  assert.equal(g.phase, 'intro');
+  assert.equal(R.skipIntro(g, 0, random), true);
   s.to = (step) => { assert.equal(R.tick(g, (s.now = g.deadline), random), true); assert.equal(g.step, step); };
   s.act = (id, d) => R.act(g, id, Object.assign({ n: g.serial }, d), s.now);
   return s;
@@ -167,6 +169,7 @@ test('sala: nombres repetidos, salidas, bloqueos y mínimos', () => {
   assert.equal(R.start(g, 0, rnd), false);
   R.join(g, 'z', 'Leo'); R.join(g, 'k', 'Kim'); R.drop(g, 'k');
   assert.equal(R.start(g, 0, rnd), true);
+  assert.equal(R.tick(g, R.INTRO, rnd), true);
   assert.equal(g.r.alive.k, true, 'un móvil bloqueado sigue jugando');
   R.join(g, 'w', 'Tarde');
   assert.equal(!!g.r.alive.w, false);
@@ -193,13 +196,29 @@ test('«ya ha tocado» solo cuenta durante la votación, no en el resultado', ()
   assert.equal(R.publicState(s.g).players[0][4], 0);
 });
 
+test('la explicación sale una vez por juego y sala, y se puede saltar', () => {
+  const s = setup('minoria', 5);
+  assert.equal(R.skipIntro(s.g, 0, rnd), false, 'ya en juego, no hay nada que saltar');
+  minoria(s, { p0: 'a', p1: 'b', p2: 'b', p3: 'b' }, 'end');
+  R.start(s.g, 0, rnd); assert.equal(s.g.phase, 'play', 'la revancha empieza directa');
+  s.g.phase = 'end'; R.choose(s.g, 'regata');
+  R.start(s.g, 0, rnd); assert.equal(s.g.phase, 'intro');
+  assert.equal(R.start(s.g, 0, rnd), false);
+  R.quit(s.g, 'p1'); assert.ok(s.g.players.p1);
+  R.join(s.g, 'new', 'Tarde');
+  assert.equal(R.publicState(s.g).x, null);
+  assert.equal(R.tick(s.g, R.INTRO - 1, rnd), false);
+  assert.equal(R.tick(s.g, R.INTRO, rnd), true);
+  assert.equal(s.g.r.teams[0].ids.length + s.g.r.teams[1].ids.length, 6, 'quien llega durante la explicación juega');
+});
+
 test('todos los juegos terminan solos aunque nadie toque nada', () => {
   for (const id of Object.keys(R.GAMES)) for (const n of [R.GAMES[id].min, 9, 31]) {
     const g = R.newRoom('10001', 'p0', id);
     for (let i = 0; i < n; i++) R.join(g, 'p' + i, 'J' + i);
     R.start(g, 0);
     let steps = 0;
-    while (g.phase === 'play') { R.publicState(g); R.tick(g, g.deadline); assert.ok(++steps < 200, id); }
+    while (g.phase !== 'end') { R.publicState(g); R.tick(g, g.deadline); assert.ok(++steps < 200, id); }
     assert.equal(g.phase, 'end');
   }
 });

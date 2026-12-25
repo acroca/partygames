@@ -81,6 +81,13 @@ button, input { font: inherit; color: inherit; }
 .boat i { position: absolute; left: 0; top: 50%; width: calc(var(--u) * 19); height: calc(var(--u) * 7); margin-top: calc(var(--u) * -3.5); background: var(--ink); border-radius: calc(var(--u) * 1) calc(var(--u) * 12) calc(var(--u) * 12) calc(var(--u) * 1); }
 .sync { flex: none; width: calc(var(--u) * 18); text-align: right; font: 700 calc(var(--u) * 7)/1 Passion, Impact, sans-serif; }
 
+
+.intro h1 { flex: none; padding: calc(var(--u) * 5) calc(var(--u) * 6) 0; font-size: calc(var(--u) * 13); }
+.steps { flex: 1; min-height: 0; display: flex; padding: calc(var(--u) * 2) calc(var(--u) * 3); }
+.steps li { flex: 1 1 0; min-width: 0; padding: 0 calc(var(--u) * 3); }
+.steps svg { display: block; width: 100%; height: calc(var(--u) * 27); background: rgba(255, 255, 255, .55); }
+.steps p { margin-top: calc(var(--u) * 2); font-size: calc(var(--u) * 4.2); font-weight: 700; line-height: 1.15; }
+
 .counting .a { animation: lean 1s ease-in-out infinite alternate; }
 .reveal .half h2 { flex: none; height: calc(var(--u) * 15); margin-top: calc(var(--u) * 1); font-size: calc(var(--u) * 7); }
 .reveal .num { font-size: calc(var(--u) * 26); animation: pop .5s cubic-bezier(.2, 1.6, .4, 1); }
@@ -139,6 +146,7 @@ button, input { font: inherit; color: inherit; }
 .phone .dark { color: var(--pale); justify-content: center; }
 .phone .dark p { font-size: 22px; opacity: .85; }
 .phone .dark .go, .phone .dark .btn { margin-top: 40px; }
+.phone .dark button[data-do=skip] { margin-top: 40px; }
 .phone .quiet { margin-top: 16px; border-color: transparent; font-size: 18px; opacity: .8; }
 .url { font-weight: 700; font-size: 24px; line-height: 1.2; margin: 12px 0 20px; }
 .url b { display: block; font: 700 112px/.95 Passion, Impact, sans-serif; letter-spacing: 2px; }

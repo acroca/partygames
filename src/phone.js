@@ -88,7 +88,7 @@ export function startPhone(room) {
           if (d.end) { finish(); return; }
           tvOn = true; heard = Date.now();
           if (st && st.step !== d.step && st.n === d.n) before = st.x;
-          if (d.phase === 'play') picking = false;
+          if (d.phase === 'play' || d.phase === 'intro') picking = false;
           st = d;
         }
         sync(); render();
@@ -146,6 +146,7 @@ export function startPhone(room) {
       if (acted) return dark('Hecho', 'Mira la tele.');
       return VIEWS[st.game].phone({ st, id: me.id, before, mine: sent && sent.n === st.n ? sent.d : null, name: (id) => (st.players.filter((q) => q[0] === id)[0] || [])[1] || '' });
     }
+    if (st.phase === 'intro') return dark('Mira la tele', 'Ahí explica cómo se juega.', me.host ? '<button data-do="skip">Saltar explicación</button>' : '');
     const missing = GAMES[st.game].min - st.players.filter((q) => q[3]).length, end = st.phase === 'end';
     if (me.host && picking) return '<main class="paper"><h1>Elige juego</h1>' + menu(st.game) + '<button class="quiet" data-do="pick">Volver</button></main>';
     const go = (label) => '<button class="go" data-do="start"' + (missing > 0 ? ' disabled' : '') + '>' + (missing > 0 ? (missing === 1 ? 'Falta 1 persona' : 'Faltan ' + missing + ' personas') : label) + '</button>' +
@@ -189,6 +190,7 @@ export function startPhone(room) {
       else if (what === 'pick') { picking = !picking; render(); }
       else if (what === 'quit') quit();
       else if (what === 'close') send({ t: 'close' });
+      else if (what === 'skip') send({ t: 'skip' });
       else if (what === 'share') share(cmd);
     }
   });

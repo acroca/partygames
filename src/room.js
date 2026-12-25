@@ -7,12 +7,15 @@ import regata from './games/regata.js';
 
 export const GAMES = { minoria, disimula, apuestas, regata };
 export const gameOf = (g) => GAMES[g.game];
+// Lo que dura la explicación de cada juego; solo sale la primera vez en cada sala.
+export const INTRO = 30000;
+const idle = (g) => g.phase === 'lobby' || g.phase === 'end';
 export { list };
 
 export function newRoom(code, hostId, game) {
   return {
     code, hostId, game: GAMES[game] ? game : 'minoria', phase: 'lobby', step: 'lobby', serial: 0, deadline: 0,
-    players: {}, order: [], used: {}, pts: {}, winners: [], why: '', r: null,
+    players: {}, order: [], used: {}, pts: {}, winners: [], why: '', r: null, seen: {},
   };
 }
 
@@ -35,17 +38,17 @@ export function join(g, id, rawName) {
 export function drop(g, id) { if (g.players[id]) g.players[id].online = false; }
 
 export function quit(g, id) {
-  if (!g.players[id] || g.phase === 'play') return;
+  if (!g.players[id] || !idle(g)) return;
   delete g.players[id];
   g.order = g.order.filter((x) => x !== id);
   g.winners = g.winners.filter((x) => x !== id);
 }
 
 export const online = (g) => list(g).filter((p) => p.online).length;
-export const canStart = (g) => g.phase !== 'play' && online(g) >= gameOf(g).min;
+export const canStart = (g) => idle(g) && online(g) >= gameOf(g).min;
 
 export function choose(g, game) {
-  if (g.phase === 'play' || !GAMES[game]) return false;
+  if (!idle(g) || !GAMES[game]) return false;
   g.game = game; g.phase = 'lobby'; g.step = 'lobby'; g.r = null;
   return true;
 }
@@ -55,8 +58,19 @@ export function start(g, now, rnd = Math.random) {
   // En la revancha se descarta a quien ya no está y no hizo nada en toda la partida anterior.
   if (g.phase === 'end') list(g).forEach((p) => { if (!p.online && !p.active) quit(g, p.id); });
   list(g).forEach((p) => { p.active = false; });
-  g.phase = 'play'; g.pts = {}; g.winners = []; g.why = '';
-  gameOf(g).start(g, now, rnd);
+  g.pts = {}; g.winners = []; g.why = '';
+  g.seen = g.seen || {};
+  if (g.seen[g.game]) { launch(g, now, rnd); return true; }
+  g.seen[g.game] = true;
+  g.phase = 'intro'; g.step = 'intro'; g.r = null; g.deadline = now + INTRO; g.serial++;
+  return true;
+}
+
+function launch(g, now, rnd) { g.phase = 'play'; gameOf(g).start(g, now, rnd); }
+
+export function skipIntro(g, now, rnd = Math.random) {
+  if (g.phase !== 'intro') return false;
+  launch(g, now, rnd);
   return true;
 }
 
@@ -68,6 +82,7 @@ export function act(g, id, d, now) {
 
 // Avanza cuando toca. Devuelve true si ha cambiado de paso.
 export function tick(g, now, rnd = Math.random) {
+  if (g.phase === 'intro') return now >= g.deadline && skipIntro(g, now, rnd);
   if (g.phase !== 'play') return false;
   const early = gameOf(g).early(g, now);
   if (now < g.deadline && !early) return false;

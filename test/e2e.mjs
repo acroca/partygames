@@ -53,7 +53,14 @@ async function room(game, speed = fast) {
   await snap(tv, game + '-0-sala');
   return { id, host, tv, phones };
 }
-const begin = (host) => host.click('[data-do=start]');
+async function begin(host, tv, game) {
+  await host.click('[data-do=start]');
+  await tv.waitForSelector('.intro.' + game); await tv.waitForTimeout(150);
+  assert.ok(await tv.evaluate(() => [].every.call(document.querySelectorAll('.steps li, .band'), (el) => el.scrollHeight <= el.clientHeight + 1)), 'texto cortado en ' + game);
+  await snap(tv, game + '-0b-explicacion');
+  if (game === 'minoria') await snap(host, 'mc-explicacion');
+  await host.click('text=Saltar explicación');
+}
 const each = (list, fn) => Promise.all(list.map(fn));
 
 const PLAY = {
@@ -64,7 +71,7 @@ const PLAY = {
     await lost.context().close();
     await tv.reload();
     await tv.waitForFunction(() => document.querySelectorAll('#people li').length === 6);
-    await begin(host);
+    await begin(host, tv, 'minoria');
     await tv.waitForSelector('.play .clock'); await tv.waitForTimeout(300); await snap(tv, 'minoria-1-hablar');
     await each(phones, (p) => p.waitForSelector('.ballot'));
     await snap(tv, 'minoria-2-votar'); await snap(host, 'm2-votar');
@@ -91,7 +98,7 @@ const PLAY = {
 
   async disimula() {
     const { host, tv, phones } = await room('disimula');
-    await begin(host);
+    await begin(host, tv, 'disimula');
     for (let round = 1; round <= 4; round++) {
       await text(tv, 'Mirad el móvil');
       await each(phones, (p) => p.waitForSelector('.paper h1'));
@@ -116,7 +123,7 @@ const PLAY = {
 
   async apuestas() {
     const { host, tv, phones } = await room('apuestas');
-    await begin(host);
+    await begin(host, tv, 'apuestas');
     for (let round = 1; round <= 3; round++) {
       await tv.waitForSelector('.topic');
       await each(phones, (p) => p.waitForFunction(() => /Te toca|Arbitras|¿Quién ganará/.test(document.body.innerText)));
@@ -140,7 +147,7 @@ const PLAY = {
   // A velocidad real: lo que se prueba es que los toques lleguen dentro de la misma palada.
   async regata() {
     const { host, tv, phones } = await room('regata', null);
-    await begin(host);
+    await begin(host, tv, 'regata');
     await tv.waitForSelector('.crew'); await snap(tv, 'regata-1-equipos');
     await each(phones, (p) => p.waitForSelector('.oar')); await snap(host, 'ma-equipo');
     const team = await each(phones, (p) => p.getAttribute('main', 'class'));

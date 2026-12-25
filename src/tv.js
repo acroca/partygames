@@ -4,6 +4,7 @@ import { connect, uid } from './net.js';
 import * as R from './room.js';
 import { VIEWS } from './views/index.js';
 import { fit, nameOf } from './views/kit.js';
+import { intro } from './views/intro.js';
 import { $, esc, plural, names, joinUrl, pretty, BASE, store } from './util.js';
 import { sound, unlock } from './sound.js';
 
@@ -19,8 +20,8 @@ export function startTv(code) {
   addEventListener('resize', size);
   addEventListener('keydown', (e) => {
     unlock();
-    // El botón OK del mando también sirve para empezar.
-    if (e.key === 'Enter' && g && !stopped && R.start(g, Date.now())) { cue(); changed(); }
+    // El botón OK del mando también sirve para empezar y para saltar la explicación.
+    if (e.key === 'Enter' && g && !stopped && (R.skipIntro(g, Date.now()) || R.start(g, Date.now()))) { cue(); changed(); }
   });
   addEventListener('click', unlock);
   unlock();
@@ -71,7 +72,7 @@ export function startTv(code) {
     }
     shown = '';
     // Un paso caducado mientras la tele estaba cerrada recupera unos segundos.
-    if (g.phase === 'play' && g.deadline < Date.now()) g.deadline = Date.now() + 5000;
+    if ((g.phase === 'play' || g.phase === 'intro') && g.deadline < Date.now()) g.deadline = Date.now() + 5000;
     announce();
     changed();
   }
@@ -84,6 +85,7 @@ export function startTv(code) {
     else if (d.t === 'bye') R.drop(g, id);
     else if (d.t === 'quit') R.quit(g, id);
     else if (d.t === 'start' && mine) { if (!R.start(g, now)) return; cue(); }
+    else if (d.t === 'skip' && mine) { if (!R.skipIntro(g, now)) return; cue(); }
     else if (d.t === 'game' && mine) { if (!R.choose(g, d.game)) return; }
     else if (d.t === 'close' && mine) {
       net.pub(code + '/state', { end: true });
@@ -109,15 +111,15 @@ export function startTv(code) {
     if (!g || stopped) return;
     const now = Date.now();
     if (R.tick(g, now)) { cue(); changed(); }
-    if (g.phase !== 'play') return;
+    if (g.phase !== 'play' && g.phase !== 'intro') return;
     const v = VIEWS[g.game], el = $('#clock');
-    if (v.live) v.live(g, now, $);
+    if (g.phase === 'play' && v.live) v.live(g, now, $);
     if (!el) return;
     const s = Math.max(0, Math.ceil((g.deadline - now) / 1000));
     if (s !== lastSec) { lastSec = s; el.textContent = s; if ($('#voted') && s <= 5 && s > 0) sound.tick(); }
   }
   function cue() {
-    const name = g.phase === 'end' ? 'win' : VIEWS[g.game].cue(g);
+    const name = g.phase === 'end' ? 'win' : g.phase === 'intro' ? 'calm' : VIEWS[g.game].cue(g);
     if (name) sound[name]();
   }
 
@@ -130,7 +132,7 @@ export function startTv(code) {
     const key = [g.phase, g.step, g.game, g.serial].join(':');
     if (key !== shown) {
       shown = key; lastSec = -1;
-      root.innerHTML = g.phase === 'lobby' ? lobby() : g.phase === 'end' ? end() : VIEWS[g.game].tv[g.step](g);
+      root.innerHTML = g.phase === 'lobby' ? lobby() : g.phase === 'end' ? end() : g.phase === 'intro' ? intro(g) : VIEWS[g.game].tv[g.step](g);
       fitAll();
     }
     if (g.phase === 'lobby') lobbyLive();
