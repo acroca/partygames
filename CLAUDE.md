@@ -10,7 +10,7 @@ Juegos web en español para una tele y muchos móviles. Ver README.md para los j
 ## Estructura
 - `src/room.js`: la sala (jugadores, puntos, juego en marcha). `src/tv.js` la ejecuta: la tele tiene el estado y el reloj, y publica a los móviles.
 - `src/phone.js`: pinta lo que dice la tele y reenvía lo que aún no se refleja.
-- `src/net.js`: MQTT. La primera cifra del código de sala elige el broker.
+- `src/net.js`: MQTT. La primera cifra del código de sala elige el broker. Sin mensajes retenidos: EMQX los descarta en silencio, así que quien llega pregunta en `ask` y contestan la tele y el móvil creador.
 - `src/games/<juego>.js`: reglas, sin DOM ni red. `<juego>.data.js`: contenido.
 - `src/views/<juego>.js`: qué pintan la tele (`tv[paso]`) y el móvil (`phone`).
 - `scripts/build.mjs`: un solo HTML, copiado como `404.html` para que `/partygames/12345` funcione en Pages.

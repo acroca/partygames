@@ -7,7 +7,7 @@ import { $, esc, plural, tvUrl, pretty, BASE, store } from './util.js';
 
 export function startPhone(room) {
   const root = $('#app');
-  let me = null, net = null, st = null, tvOn = false, up = false, closed = false, seen = false, picking = false, shown = '', lock = null;
+  let me = null, net = null, st = null, tvOn = false, up = false, closed = false, seen = false, picking = false, shown = '', lock = null, heard = 0;
   // Lo último que ha tocado esta persona y cómo estaba el juego justo antes del resultado.
   let sent = null, before = null;
 
@@ -61,9 +61,9 @@ export function startPhone(room) {
     if (!name) return;
     const id = uid();
     page(dark('Creando partida…'));
-    createRoom(id, game).then((code) => {
+    createRoom().then((code) => {
       room = code;
-      remember({ id, name, host: true });
+      remember({ id, name, host: true, game });
       history.replaceState(null, '', BASE + '?j=' + room);
       enter();
     }, () => home('No se ha podido conectar. Revisa la conexión y vuelve a intentarlo.'));
@@ -73,12 +73,20 @@ export function startPhone(room) {
   function enter() {
     net = connect(room[0], {
       will: { topic: room + '/in', data: { t: 'bye', id: me.id } },
-      onUp(api) { up = true; api.sub(room + '/state'); api.sub(room + '/tv'); render(); },
+      onUp(api) {
+        up = true;
+        ['state', 'tv'].concat(me.host ? 'ask' : []).forEach((t) => api.sub(room + '/' + t));
+        if (me.host) vouch(); else api.pub(room + '/ask', {});
+        render();
+      },
       onDown() { up = false; render(); },
       onMessage(topic, d) {
-        if (topic === room + '/tv') tvOn = !!(d && d.on);
+        if (!d) return;
+        if (topic === room + '/ask') { vouch(); return; }
+        if (topic === room + '/tv') { if (!d.on && st && st.tv === d.inst) tvOn = false; }
         else if (topic === room + '/state') {
-          if (!d) { if (st) finish(); return; }
+          if (d.end) { finish(); return; }
+          tvOn = true; heard = Date.now();
           if (st && st.step !== d.step && st.n === d.n) before = st.x;
           if (d.phase === 'play') picking = false;
           st = d;
@@ -92,11 +100,15 @@ export function startPhone(room) {
 
   const mine = () => (st ? st.players.filter((p) => p[0] === me.id)[0] : null);
   const send = (d) => net.pub(room + '/in', Object.assign({ id: me.id }, d));
+  // El móvil que creó la sala responde por ella: es lo que permite abrir o cambiar de tele.
+  function vouch() { net.pub(room + '/host', { id: me.id, game: me.game, st: st && { game: st.game, n: st.n, players: st.players } }); }
   const pending = () => sent && sent.n === st.n && sent.step === st.step;
 
   // Reenvía lo que la tele aún no refleja: así no importa si se pierde un mensaje.
   function sync() {
-    if (!net || !up || !st || !tvOn || closed) return;
+    if (!net || !up || closed) return;
+    if (tvOn && Date.now() - heard > 15000) { tvOn = false; render(); }
+    if (!st || !tvOn) return;
     const p = mine();
     if (!p || !p[3]) send({ t: 'join', name: me.name });
     if (p) seen = true;

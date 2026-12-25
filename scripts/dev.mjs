@@ -14,7 +14,10 @@ export async function serve(port = 8080) {
     res.writeHead(path === '/partygames/' ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' });
     res.end(html);
   }).listen(port, '127.0.0.1');
-  const aedes = await Aedes.createBroker();
+  // Como el broker público: los mensajes retenidos no llegan a nadie.
+  const aedes = await Aedes.createBroker({
+    authorizePublish: (client, packet, done) => done(packet.retain ? new Error('sin mensajes retenidos') : null),
+  });
   const mqtt = http.createServer().listen(1884, '127.0.0.1');
   new WebSocketServer({ server: mqtt, handleProtocols: () => 'mqtt' }).on('connection', (ws, req) => {
     const stream = createWebSocketStream(ws);

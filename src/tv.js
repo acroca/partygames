@@ -9,7 +9,7 @@ import { sound, unlock } from './sound.js';
 
 export function startTv(code) {
   const root = $('#app'), inst = uid();
-  let g = null, net = null, host = null, oldState = null, stopped = false, shown = '', lastSec = -1, pubTimer = null, wait = null;
+  let g = null, net = null, host = null, stopped = false, shown = '', lastSec = -1, pubTimer = null, wait = null;
 
   document.documentElement.className = 'tv';
   const size = () => {
@@ -28,42 +28,48 @@ export function startTv(code) {
   size();
 
   net = connect(code[0], {
-    will: { topic: code + '/tv', data: { inst, on: false }, retain: true },
+    will: { topic: code + '/tv', data: { inst, on: false } },
     onUp(api) {
-      ['host', 'tv', 'state', 'in'].forEach((t) => api.sub(code + '/' + t));
+      ['ask', 'host', 'tv', 'in'].forEach((t) => api.sub(code + '/' + t));
       root.classList.remove('offline');
-      if (g) { announce(); publish(); } else { clearTimeout(wait); wait = setTimeout(begin, 1500); }
+      if (g) { announce(); publish(); } else { ask(); clearTimeout(wait); wait = setTimeout(begin, 2500); }
     },
     onDown() { root.classList.add('offline'); },
     onMessage(topic, d) {
       const t = topic.split('/')[1];
       if (stopped) return;
-      if (t === 'host') { host = d; if (!g && d && shown === 'missing') begin(); }
-      else if (t === 'state') { if (!g) oldState = d; }
-      else if (t === 'tv' && g && d) {
+      if (t === 'ask') publish();
+      else if (t === 'host' && d) {
+        host = d;
+        // Un código reutilizado por otra sala deja sin valor lo que esta tele recordaba.
+        if (g && g.hostId !== d.id) g = null;
+        if (!g) begin();
+      } else if (t === 'tv' && g && d) {
         if (d.inst !== inst && d.on) stop('La partida sigue en otra pantalla', 'Recarga esta página para traerla aquí.');
-        else if (d.inst === inst && !d.on) announce();
       } else if (t === 'in' && g && d) input(d);
     },
   });
   setInterval(loop, 100);
+  // Latido: repara mensajes perdidos y dice a los móviles que la tele sigue viva.
+  setInterval(() => { if (g) publish(); else if (!stopped) ask(); }, 4000);
 
-  function announce() { net.pub(code + '/tv', { inst, on: true }, true); }
+  function announce() { net.pub(code + '/tv', { inst, on: true }); }
+  function ask() { net.pub(code + '/ask', {}); }
 
   function begin() {
     if (g || stopped) return;
-    if (!host) {
-      shown = 'missing';
-      message('No encuentro la partida ' + code, 'Comprueba el código en el móvil que la ha creado.');
-      return;
-    }
     const saved = store.get('tv:' + code);
-    if (saved && saved.hostId === host.id) g = saved;
-    else {
-      g = R.newRoom(code, host.id, oldState ? oldState.game : host.game);
-      // Si se cambia de tele a media partida, se conservan los jugadores y sus puntos.
-      if (oldState) { oldState.players.forEach((p) => { R.join(g, p[0], p[1]).score = p[2]; }); g.serial = oldState.n; }
+    if (saved && (host ? saved.hostId === host.id : Date.now() - saved.at < 3600000)) g = saved;
+    else if (!host) {
+      message('No encuentro la partida ' + code, 'Comprueba el código y deja abierto el móvil que la ha creado.');
+      return;
+    } else {
+      const old = host.st;
+      g = R.newRoom(code, host.id, old ? old.game : host.game);
+      // Si se cambia de tele, el móvil que creó la sala trae a los jugadores y sus puntos.
+      if (old) { old.players.forEach((p) => { R.join(g, p[0], p[1]).score = p[2]; }); g.serial = old.n; }
     }
+    shown = '';
     // Un paso caducado mientras la tele estaba cerrada recupera unos segundos.
     if (g.phase === 'play' && g.deadline < Date.now()) g.deadline = Date.now() + 5000;
     announce();
@@ -80,7 +86,7 @@ export function startTv(code) {
     else if (d.t === 'start' && mine) { if (!R.start(g, now)) return; cue(); }
     else if (d.t === 'game' && mine) { if (!R.choose(g, d.game)) return; }
     else if (d.t === 'close' && mine) {
-      ['state', 'host', 'tv'].forEach((t) => net.pub(code + '/' + t, null, true));
+      net.pub(code + '/state', { end: true });
       store.del('tv:' + code);
       stop('Partida terminada', 'Crea otra desde el móvil en ' + pretty(location.origin + BASE));
       return;
@@ -91,12 +97,13 @@ export function startTv(code) {
   function stop(title, text) { stopped = true; message(title, text); }
 
   function changed() {
+    g.at = Date.now();
     store.set('tv:' + code, g);
     render();
     // Con mucha gente tocando a la vez, un envío cada 250 ms basta.
     if (!pubTimer) pubTimer = setTimeout(() => { pubTimer = null; publish(); }, 250);
   }
-  function publish() { if (g && !stopped) net.pub(code + '/state', R.publicState(g), true); }
+  function publish() { if (g && !stopped) net.pub(code + '/state', Object.assign({ tv: inst }, R.publicState(g))); }
 
   function loop() {
     if (!g || stopped) return;
