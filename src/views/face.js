@@ -40,8 +40,10 @@ const MOUTHS = [
   () => dot(32, 43, 3.6),
 ];
 
-export function face(look, cls) {
+// El dibujo suelto, en un lienzo de 64 x 64, para meterlo en otros SVG.
+export function figure(look) {
   const n = (look || 0) % 64, shape = SHAPES[(n + Math.floor(n / 8)) % 8], fill = COLORS[n % 8];
-  return '<svg class="face ' + (cls || '') + '" viewBox="-1 -1 66 66" aria-hidden="true"><path d="' + shape[0] + '" fill="none" stroke="#FFF6DC" stroke-width="8" stroke-linejoin="round"/><path d="' + shape[0] + '" fill="' + fill + '" stroke="' + INK + '" stroke-width="3.5" stroke-linejoin="round"/>' +
-    '<g transform="translate(0 ' + shape[1] + ')">' + EYES[n % 5]() + MOUTHS[(n * 2 + Math.floor(n / 5)) % 5]() + '</g></svg>';
+  return '<path d="' + shape[0] + '" fill="none" stroke="#FFF6DC" stroke-width="8" stroke-linejoin="round"/><path d="' + shape[0] + '" fill="' + fill + '" stroke="' + INK + '" stroke-width="3.5" stroke-linejoin="round"/>' +
+    '<g transform="translate(0 ' + shape[1] + ')">' + EYES[n % 5]() + MOUTHS[(n * 2 + Math.floor(n / 5)) % 5]() + '</g>';
 }
+export const face = (look, cls) => '<svg class="face ' + (cls || '') + '" viewBox="-1 -1 66 66" aria-hidden="true">' + figure(look) + '</svg>';

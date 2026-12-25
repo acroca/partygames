@@ -5,6 +5,8 @@ import * as M from '../src/games/minoria.js';
 import * as D from '../src/games/disimula.js';
 import * as A from '../src/games/apuestas.js';
 import * as B from '../src/games/regata.js';
+import { movie } from '../src/views/films.js';
+import { EFFECTS } from '../src/sound.js';
 
 const rnd = () => 0;
 function setup(game, n, random = rnd) {
@@ -281,5 +283,18 @@ test('todos los juegos terminan solos aunque nadie toque nada', () => {
     let steps = 0;
     while (g.phase !== 'end') { R.publicState(g); R.tick(g, g.deadline); assert.ok(++steps < 200, id); }
     assert.equal(g.phase, 'end');
+  }
+});
+
+test('vídeos: duran lo que la explicación, da tiempo a leerlos y sus sonidos existen', () => {
+  for (const id of Object.keys(R.GAMES)) {
+    const { says, cues, parts } = movie(id), end = R.INTRO / 1000;
+    says.forEach(([t, html], i) => {
+      const time = (i + 1 < says.length ? says[i + 1][0] : end) - t, text = html.replace(/<[^>]+>/g, '');
+      assert.ok(text.length <= 95 && text.length / time <= 23, id + ': «' + text + '» en ' + time.toFixed(1) + ' s');
+    });
+    cues.forEach(([t, name]) => assert.ok(t < end && (name === 'pop' || EFFECTS[name]), id + ': ' + name));
+    // Fuera del confeti, todo ha terminado de moverse antes de que empiece la partida.
+    for (const k in parts) if (!/^c\d+$/.test(k)) parts[k].keys.forEach((m) => assert.ok(m[0] + m[1] <= end, id + ': ' + k));
   }
 });

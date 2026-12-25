@@ -5,7 +5,7 @@ Juegos de grupo para una tele y los móviles de toda la sala: https://acroca.com
 1. Alguien abre la web en su móvil, elige juego y crea la partida.
 2. El móvil enseña una dirección corta (`acroca.com/partygames/12345`) que se escribe en el navegador de la tele.
 3. La tele enseña un QR y todo el mundo lo escanea.
-4. La primera vez que se juega a algo, la tele explica cómo va. Se puede saltar desde el móvil creador.
+4. La primera vez que se juega a algo, la tele pone un vídeo de 30 segundos que explica cómo va. Se puede saltar desde el móvil creador.
 5. Al acabar, quien creó la partida puede repetir o cambiar de juego. La gente y los puntos se conservan.
 
 Cada persona recibe un personaje distinto, que puede cambiar en la sala. Quien dirige tiene en su móvil un menú de opciones para pausar, quitar el sonido o dejar la partida a medias; si se queda sin conexión, otra persona puede coger el relevo. La tele pone música y efectos después de pulsar OK en el mando.
@@ -27,6 +27,7 @@ npm run dev        # http://localhost:8080/partygames/ con broker local
 npm test           # reglas
 npm run test:e2e   # los cuatro juegos con una tele y 6 móviles cada uno; capturas en test/shots
 npm run build      # dist/
+node scripts/videos.mjs carpeta   # exporta los vídeos explicativos a MP4 (necesita ffmpeg)
 ```
 
 Cada push a `main` publica en GitHub Pages (Settings > Pages > Source: GitHub Actions).

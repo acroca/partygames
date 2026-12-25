@@ -151,13 +151,9 @@ button, input { font: inherit; color: inherit; }
 
 .counting .a { animation: lean 1s ease-in-out infinite alternate; }
 
-.intro h1 { flex: none; padding: calc(var(--u) * 5) calc(var(--u) * 6) 0; font-size: calc(var(--u) * 13); }
-.steps { flex: 1; min-height: 0; display: flex; padding: calc(var(--u) * 2) calc(var(--u) * 3); }
-.steps li { flex: 1 1 0; min-width: 0; padding: 0 calc(var(--u) * 3); animation: rise .5s cubic-bezier(.2, .9, .3, 1) backwards; }
-.steps li:nth-child(2) { animation-delay: .5s; }
-.steps li:nth-child(3) { animation-delay: 1s; }
-.steps svg { display: block; width: 100%; height: calc(var(--u) * 27); background: rgba(255, 255, 255, .55); }
-.steps p { margin-top: calc(var(--u) * 2); font-size: calc(var(--u) * 4.2); font-weight: 700; line-height: 1.15; }
+.intro h1 { position: absolute; left: calc(var(--u) * 5); top: calc(var(--u) * 3.5); width: calc(var(--u) * 38); font-size: calc(var(--u) * 9); }
+.film { flex: 1; min-height: 0; width: 100%; overflow: hidden; }
+.intro .say { font-size: calc(var(--u) * 5); }
 
 .end { padding: calc(var(--u) * 7); }
 .champ { flex: 1; min-width: 0; display: flex; flex-direction: column; }

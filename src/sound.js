@@ -2,13 +2,16 @@
 // hasta que alguien pulsa algo, así que la sala invita a pulsar OK.
 let ctx = null, out = null, song = null, songAt = 0, songStep = 0, quiet = false;
 
+function plug(target) {
+  ctx = target;
+  const comp = ctx.createDynamicsCompressor();
+  out = ctx.createGain(); out.gain.value = quiet ? 0 : 0.8;
+  out.connect(comp); comp.connect(ctx.destination);
+}
 export function unlock() {
   try {
     if (!ctx) {
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const comp = ctx.createDynamicsCompressor();
-      out = ctx.createGain(); out.gain.value = quiet ? 0 : 0.8;
-      out.connect(comp); comp.connect(ctx.destination);
+      plug(new (window.AudioContext || window.webkitAudioContext)());
       setInterval(schedule, 100);
     }
     if (ctx.state === 'suspended') ctx.resume();
@@ -48,9 +51,14 @@ export function music(name) {
 }
 function schedule() {
   if (!song || !audible() || quiet) { songAt = 0; return; }
-  const s = SONGS[song], len = 60 / s.bpm / 4, now = ctx.currentTime;
+  const now = ctx.currentTime;
   if (songAt < now) songAt = now + 0.05;
-  while (songAt < now + 0.35) {
+  score(now + 0.35);
+}
+// Escribe la música que falta hasta el segundo `end`.
+function score(end) {
+  const s = SONGS[song], len = 60 / s.bpm / 4;
+  while (songAt < end) {
     const chord = CHORDS[Math.floor(songStep / 16) % 4], i = songStep % 16;
     if (s.bass[i] !== '.') note(chord[0], songAt, 0.22, 'triangle', 0.2);
     if (s.pluck[i] !== '.') note(chord[Number(s.pluck[i])], songAt, 0.28, 'triangle', 0.07);
@@ -59,7 +67,7 @@ function schedule() {
   }
 }
 
-const EFFECTS = {
+export const EFFECTS = {
   tick: (t) => note(81, t, 0.09, 'square', 0.13),
   open: (t) => { note(64, t, 0.16, 'triangle', 0.22); note(71, t + 0.1, 0.25, 'triangle', 0.22); },
   vote: (t) => { [72, 76, 79].forEach((n, i) => note(n, t + i * 0.09, 0.22, 'triangle', 0.26)); },
@@ -78,4 +86,11 @@ export function play(name) {
   // Cada llegada suena un poco más aguda que la anterior.
   if (name === 'pop') { note(60 + [0, 2, 4, 7, 9, 12][pops++ % 6], ctx.currentTime, 0.18, 'triangle', 0.26, 5); return; }
   if (EFFECTS[name]) EFFECTS[name](ctx.currentTime + 0.01);
+}
+
+// Para exportar los vídeos: graba la música y los efectos de [segundo, nombre] sin que suenen.
+export function record(offline, name, cues) {
+  plug(offline); music(name); songAt = 0.05; score(offline.length / offline.sampleRate - 0.5);
+  cues.forEach((c) => (c[1] === 'pop' ? note(72, c[0], 0.18, 'triangle', 0.26, 5) : EFFECTS[c[1]](c[0])));
+  return offline.startRendering();
 }

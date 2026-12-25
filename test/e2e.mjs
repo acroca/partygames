@@ -57,7 +57,15 @@ async function room(game, speed = fast) {
 async function begin(host, tv, game) {
   await host.click('[data-do=start]');
   await tv.waitForSelector('.intro.' + game); await tv.waitForTimeout(150);
-  assert.ok(await tv.evaluate(() => [].every.call(document.querySelectorAll('.steps li, .band'), (el) => el.scrollHeight <= el.clientHeight + 1)), 'texto cortado en ' + game);
+  await tv.waitForFunction(() => document.querySelector('#cap').textContent);
+  if (game === 'apuestas') {
+    // El vídeo se para con la pausa y sigue después.
+    const frame = () => tv.evaluate(() => document.querySelector('.film').innerHTML);
+    await host.click('text=Opciones'); await host.click('text=Pausar'); await tv.waitForSelector('.paused');
+    const still = await frame(); await tv.waitForTimeout(500); assert.equal(await frame(), still);
+    await host.click('text=Seguir jugando'); await tv.waitForSelector('#app:not(.paused)');
+    await tv.waitForFunction((old) => document.querySelector('.film').innerHTML !== old, still);
+  }
   await snap(tv, game + '-0b-explicacion');
   if (game === 'minoria') await snap(host, 'mc-explicacion');
   await host.click('text=Saltar explicación');

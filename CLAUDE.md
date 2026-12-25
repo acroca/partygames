@@ -19,7 +19,7 @@ Juegos web en español para una tele y muchos móviles. Ver README.md para los j
 ## Añadir un juego
 1. Reglas en `src/games/`: `id, name, min, short, rule, start, act, acted, early, next, pub` (y `joined` si alguien puede entrar a media partida). `acted` solo es cierto durante el paso en el que se toca.
 2. Vistas en `src/views/`: `tv`, `phone`, `music`, `cue` y, si hacen falta, `voted` (`[votos, total, quién falta]`) y `live` (se llama 10 veces por segundo y puede devolver un efecto de sonido).
-3. Explicación en `src/views/intro.js`: tres dibujos con una frase y cómo se puntúa. Si cambian las reglas o los puntos, se cambia también aquí.
+3. Vídeo explicativo en `src/views/films.js`: 30 segundos de personajes jugando, con frases cortas y cómo se puntúa. Si cambian las reglas o los puntos, se cambia también aquí. `film.js` es el motor: cada fotograma depende solo del segundo.
 4. Registrarlo en `src/room.js` y `src/views/index.js`, y darle color en `style.css`.
 5. Tests en `test/games.test.mjs` y una partida en `test/e2e.mjs`.
 

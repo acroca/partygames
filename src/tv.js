@@ -4,7 +4,7 @@ import { connect, uid } from './net.js';
 import * as R from './room.js';
 import { VIEWS } from './views/index.js';
 import { fit, nameOf, faceOf, confetti } from './views/kit.js';
-import { intro } from './views/intro.js';
+import { intro, rolling } from './views/intro.js';
 import { $, esc, plural, names, joinUrl, pretty, BASE, store } from './util.js';
 import * as sound from './sound.js';
 
@@ -151,7 +151,7 @@ export function startTv(code) {
     if (hurry) sound.play('tick');
   }
   function cue() {
-    const name = g.phase === 'end' ? 'win' : g.phase === 'intro' ? 'open' : VIEWS[g.game].cue(g);
+    const name = g.phase === 'end' ? 'win' : g.phase === 'intro' ? null : VIEWS[g.game].cue(g);
     if (name) sound.play(name);
   }
 
@@ -166,6 +166,7 @@ export function startTv(code) {
       shown = key; lastSec = -1;
       root.innerHTML = g.phase === 'lobby' ? lobby() : g.phase === 'end' ? end() : g.phase === 'intro' ? intro(g) : VIEWS[g.game].tv[g.step](g);
       fitAll();
+      if (g.phase === 'intro') roll(key);
     }
     if (g.phase === 'lobby') lobbyLive();
     const el = $('#voted');
@@ -177,7 +178,18 @@ export function startTv(code) {
     if (foot) foot.textContent = hostName();
     root.classList[g.paused !== null ? 'add' : 'remove']('paused');
     sound.mute(!!g.mute);
-    sound.music(g.paused !== null ? null : g.phase === 'lobby' || g.phase === 'intro' ? 'lobby' : g.phase === 'play' ? VIEWS[g.game].music(g) : null);
+    sound.music(g.paused !== null ? null : g.phase === 'lobby' ? 'lobby' : g.phase === 'intro' ? 'talk' : g.phase === 'play' ? VIEWS[g.game].music(g) : null);
+  }
+
+  // El vídeo explicativo va con el reloj del paso, así que se para con la pausa.
+  function roll(key) {
+    const show = rolling(g.game, root);
+    (function frame() {
+      if (shown !== key || stopped) return;
+      const left = g.paused !== null ? g.paused : g.deadline - Date.now();
+      show(Math.max(0, (g.span - left) / 1000)).forEach(sound.play);
+      requestAnimationFrame(frame);
+    })();
   }
 
   const hostName = () => nameOf(g, g.hostId) || 'quien ha creado la partida';
