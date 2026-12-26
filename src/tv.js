@@ -28,7 +28,7 @@ export function openTv() {
 // `fresh`: sala nueva, abierta desde la tele. Si no, ya estaba en marcha.
 export function startTv(code, fresh) {
   const root = $('#app'), inst = uid();
-  let g = null, net = null, host = null, stopped = false, over = false, shown = '', lastSec = -1, pubTimer = null, wait = null, lock = null;
+  let g = null, net = null, host = null, stopped = false, over = false, round = -1, shown = '', lastSec = -1, pubTimer = null, wait = null, lock = null;
 
   document.documentElement.className = 'tv';
   const size = () => {
@@ -85,7 +85,7 @@ export function startTv(code, fresh) {
       } else if (t === 'in' && g && d) input(d);
     },
   });
-  if (fresh) { g = R.newRoom(code, null, null); changed(); }
+  if (fresh) { g = R.newRoom(code, null, null); recall(); changed(); }
   setInterval(loop, 100);
   // Latido: repara mensajes perdidos y dice a los móviles que la tele sigue viva.
   setInterval(() => { if (g) { publish(); if (g.phase === 'lobby' && !stopped) lobbyLive(); } else if (!stopped) ask(); }, 4000);
@@ -110,6 +110,7 @@ export function startTv(code, fresh) {
         if (g.players[old.host]) g.hostId = old.host;
       }
     }
+    recall();
     shown = '';
     // Un paso caducado mientras la tele estaba cerrada recupera unos segundos.
     if ((g.phase === 'play' || g.phase === 'intro') && g.deadline < now) g.deadline = now + 5000;
@@ -149,9 +150,13 @@ export function startTv(code, fresh) {
 
   function stop(title, text) { stopped = true; sound.music(null); message(title, text); }
 
+  // Lo que ya ha salido en cada juego es de la tele y no de la sala: así no se repite otro día.
+  function recall() { g.used = store.get('used') || g.used; }
+
   function changed() {
     g.at = Date.now();
     store.set('tv:' + code, g);
+    if (g.serial !== round) { round = g.serial; store.set('used', g.used); }
     render();
     // Con mucha gente tocando a la vez, un envío cada 250 ms basta.
     if (!pubTimer) pubTimer = setTimeout(() => { pubTimer = null; publish(); }, 250);

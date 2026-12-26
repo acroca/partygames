@@ -6,6 +6,8 @@ Juegos web en español para una tele y muchos móviles. Ver README.md para los j
 - El móvil se mira lo mínimo: como mucho un toque por paso (Regata es un botón que no hace falta mirar; en Duelo de ingenio se escribe una respuesta por ronda). Todo lo demás pasa en la tele o en la sala.
 - La opción A es siempre coral con círculo y la B celeste con cuadrado, en la tele y en el móvil.
 - Los móviles no muestran un resultado antes que la tele.
+- Todos los juegos son aptos desde 8 años: palabras y frases que un niño de esa edad lea y entienda deprisa, sin temas de adultos (alcohol, parejas, dinero, insultos…), sin retos peligrosos y con opciones de ganar contra una persona adulta.
+- Contenido de sobra para jugar mucho sin repetir: al menos 25 partidas por juego. Se elige siempre con `pick`, y la tele recuerda lo que ya ha salido aunque se abra otra sala otro día.
 - En el móvil todo cabe en una pantalla, sin scroll: `fit` en `src/phone.js` reduce lo que no quepa y la prueba e2e lo comprueba en seis tamaños.
 
 ## Estructura
@@ -14,7 +16,7 @@ Juegos web en español para una tele y muchos móviles. Ver README.md para los j
 - `src/net.js`: MQTT. La primera cifra del código de sala elige el broker. Sin mensajes retenidos: EMQX los descarta en silencio, así que quien llega pregunta en `ask` y contestan la tele, el `owner` y quien dirige.
 - En Regata cada toque lleva la hora a la que se hizo, en el reloj de la tele: el móvil la calcula con mensajes `ping`/`pong`. Así no importa que unos móviles tarden más que otros (`timed` en la vista, `tap` en las reglas).
 - `src/sound.js`: música y efectos generados, sin archivos. Solo suenan en la tele.
-- `src/games/<juego>.js`: reglas, sin DOM ni red. `<juego>.data.js`: contenido.
+- `src/games/<juego>.js`: reglas, sin DOM ni red. `<juego>.data.js`: contenido; cada elemento es un texto o una lista, sin repetidos.
 - `src/views/<juego>.js`: qué pintan la tele (`tv[paso]`) y el móvil (`phone`), y qué suena (`music`, `cue`). `face.js` dibuja los personajes.
 - `scripts/build.mjs`: un solo HTML, copiado como `404.html` para que `/partygames/12345` funcione en Pages, y como `tv.html` para `/partygames/tv`, donde la tele abre la sala sin escribir códigos.
 - En Duelo de ingenio el móvil manda lo que se va escribiendo (`draft`): si se acaba el tiempo, vale lo que haya. Las reglas lo guardan sin publicar nada.
