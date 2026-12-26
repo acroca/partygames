@@ -1,5 +1,5 @@
 // Genera dist/ con un único HTML autosuficiente. 404.html es una copia: GitHub Pages la sirve
-// para /partygames/12345, y así la dirección de la tele se escribe sin símbolos raros.
+// para /partygames/12345, y así la dirección de la tele se escribe sin símbolos raros. tv.html es otra copia, para /partygames/tv.
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +17,7 @@ export async function make() {
     .replace('/*JS*/', () => file('.js').replace(/<\/script/g, '<\\/script'));
   rmSync(root + 'dist', { recursive: true, force: true });
   mkdirSync(root + 'dist');
-  for (const name of ['index.html', '404.html']) writeFileSync(root + 'dist/' + name, html);
+  for (const name of ['index.html', '404.html', 'tv.html']) writeFileSync(root + 'dist/' + name, html);
   writeFileSync(root + 'dist/.nojekyll', '');
   return html;
 }

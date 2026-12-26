@@ -3,8 +3,8 @@ export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 export const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 export const names = (arr) => (arr.length < 2 ? arr.join('') : arr.slice(0, -1).join(', ') + ' y ' + arr[arr.length - 1]);
 
-// La app cuelga de una subcarpeta en GitHub Pages; el código de sala va al final de la ruta.
-export const BASE = location.pathname.replace(/index\.html$/, '').replace(/\d{5}\/?$/, '').replace(/\/?$/, '/');
+// La app cuelga de una subcarpeta en GitHub Pages; el código de sala o «tv» van al final de la ruta.
+export const BASE = location.pathname.replace(/index\.html$/, '').replace(/(\d{5}|\/tv(\.html)?)\/?$/i, '').replace(/\/?$/, '/');
 export const tvUrl = (room) => location.origin + BASE + room;
 export const joinUrl = (room) => location.origin + BASE + '?j=' + room;
 export const pretty = (url) => url.replace(/^https?:\/\//, '');

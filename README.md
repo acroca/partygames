@@ -2,11 +2,13 @@
 
 Juegos de grupo para una tele y los móviles de toda la sala: https://acroca.com/partygames/
 
-1. Alguien abre la web en su móvil, elige juego y crea la partida.
-2. El móvil enseña una dirección corta (`acroca.com/partygames/12345`) que se escribe en el navegador de la tele.
-3. La tele enseña un QR y todo el mundo lo escanea.
+1. Se abre `acroca.com/partygames/tv` en el navegador de la tele, que crea una sala y enseña un QR.
+2. Todo el mundo lo escanea y pone su nombre. La primera persona que entra dirige la partida: elige el juego en su móvil, o deja que dirija otra.
+3. Si se recarga o se apaga la tele, esa misma dirección vuelve a la sala durante tres horas.
 4. Quien dirige puede poner en la tele un vídeo de 30 segundos que explica cómo va el juego («Ver cómo se juega»), y pausarlo o quitarlo cuando quiera.
-5. Al acabar, quien creó la partida puede repetir o cambiar de juego. La gente y los puntos se conservan.
+5. Al acabar, quien dirige puede repetir o cambiar de juego. La gente y los puntos se conservan.
+
+También se puede empezar desde un móvil, en `acroca.com/partygames`: se elige juego y sale una dirección corta (`acroca.com/partygames/12345`) para escribirla en la tele.
 
 Cada persona recibe un personaje distinto, que puede cambiar en la sala. Quien dirige tiene en su móvil un menú de opciones para pausar, quitar el sonido o dejar la partida a medias; si se queda sin conexión, otra persona puede coger el relevo. La tele pone música y efectos después de pulsar OK en el mando.
 

@@ -10,8 +10,8 @@ export async function serve(port = 8080) {
   const web = http.createServer(async (req, res) => {
     if (!req.url.startsWith('/partygames/')) { res.writeHead(302, { location: '/partygames/' }); return res.end(); }
     const path = req.url.split('?')[0];
-    if (path === '/partygames/') html = await make().catch((e) => '<pre>' + e.message + '</pre>');
-    res.writeHead(path === '/partygames/' ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' });
+    if (/^\/partygames\/(tv)?$/.test(path)) html = await make().catch((e) => '<pre>' + e.message + '</pre>');
+    res.writeHead(/^\/partygames\/(tv)?$/.test(path) ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' });
     res.end(html);
   }).listen(port, '127.0.0.1');
   // Como el broker público: los mensajes retenidos no llegan a nadie.

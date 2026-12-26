@@ -48,6 +48,43 @@ const slow = (lag) => {
 };
 const code = (s) => { const n = Number(s.slice(1)); return s[0] + String((n + 1) % 10000).padStart(4, '0'); };
 
+// La tele abre la sala y nadie escribe nada en ella: el primer móvil elige el juego.
+async function tvRoom(game, speed = fast, lag = 0) {
+  const tv = await open(HOME + 'tv', TV, speed);
+  await tv.waitForSelector('.lobby .qr');
+  const id = await tv.textContent('.scan p b:last-child');
+  if (game === 'disimula') await snap(tv, 't0-tele');
+  const enter = async (name, k) => {
+    const p = await open(HOME + '?j=' + id, PHONE, lag * k ? slow : null, lag * k);
+    await p.fill('#name', name);
+    await p.click('text=Entrar');
+    await text(p, /Hola, |A qué jugamos/);
+    return p;
+  };
+  let host = await enter(NAMES[0], 1);
+  await text(host, '¿A qué jugamos?'); await text(tv, NAMES[0] + ' elige el juego');
+  const rest = [host], albert = await enter('Albert', 0);
+  await text(albert, 'Hola, ');
+  if (game === 'disimula') {
+    await snap(host, 't1-elegir'); await snap(tv, 't2-eligiendo');
+    // Recargar la tele vuelve a la misma sala, y quien dirige puede ceder el mando.
+    await tv.reload();
+    await text(tv, NAMES[0] + ' elige el juego');
+    assert.equal(await tv.textContent('.scan p b:last-child'), id);
+    await host.click('text=Que dirija otra persona');
+    await text(tv, 'Que alguien pulse'); await snap(tv, 't3-sin-direccion');
+    await albert.click('text=Dirigir yo la partida');
+    await text(albert, '¿A qué jugamos?');
+    host = albert;
+  }
+  await host.click('[data-game=' + game + ']');
+  await tv.waitForSelector('.lobby.' + game);
+  const phones = [albert].concat(rest, await Promise.all(NAMES.slice(1).map((name, i) => enter(name, i + 2))));
+  await tv.waitForFunction(() => document.querySelectorAll('#people li').length === 6);
+  await tv.waitForTimeout(400);
+  await snap(tv, game + '-0-sala');
+  return { id, host, tv, phones };
+}
 async function room(game, speed = fast, lag = 0) {
   const host = await open(HOME, PHONE);
   await host.fill('#name', 'Albert');
@@ -135,7 +172,7 @@ const PLAY = {
   },
 
   async disimula() {
-    const { host, tv, phones } = await room('disimula');
+    const { id, host, tv, phones } = await tvRoom('disimula');
     await begin(host, tv, 'disimula');
     for (let round = 1; round <= 4; round++) {
       await text(tv, 'Mirad el móvil');
@@ -166,6 +203,10 @@ const PLAY = {
     await tv.waitForSelector('.end'); await tv.waitForTimeout(800); await snap(tv, 'disimula-5-final');
     await host.click('text=Terminar por hoy'); await host.click('text=Toca otra vez');
     await text(tv, '¡Hasta la próxima!'); await each(phones, (p) => text(p, '¡Hasta la próxima!'));
+    // OK en el mando deja la tele lista con una sala nueva.
+    await text(tv, '¡Hasta la próxima!'); await tv.keyboard.press('Enter');
+    await tv.waitForSelector('.lobby .qr');
+    assert.notEqual(await tv.textContent('.scan p b:last-child'), id);
   },
 
   async apuestas() {

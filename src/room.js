@@ -17,10 +17,11 @@ export const LOOKS = 64;
 export const RELAY = 8000;
 const idle = (g) => g.phase === 'lobby' || g.phase === 'end';
 
-// `owner` es el móvil que creó la sala y no cambia; `hostId`, quien la dirige ahora.
+// `owner` es el móvil que creó la sala, o el primero que entró si la abrió la tele, y no cambia;
+// `hostId`, quien la dirige ahora. `blank`: aún no se ha elegido juego.
 export function newRoom(code, owner, game) {
   return {
-    code, owner, hostId: owner, game: GAMES[game] ? game : 'minoria', phase: 'lobby', step: 'lobby', serial: 0, deadline: 0, span: 0,
+    code, owner, hostId: owner, blank: !GAMES[game], game: GAMES[game] ? game : 'minoria', phase: 'lobby', step: 'lobby', serial: 0, deadline: 0, span: 0,
     paused: null, players: {}, order: [], used: {}, pts: {}, winners: [], why: '', r: null, played: false,
   };
 }
@@ -44,6 +45,7 @@ export function join(g, id, rawName, conn) {
   for (let n = 2; taken.indexOf(name.toLowerCase()) >= 0; n++) name = base + ' ' + n;
   g.players[id] = { id, name, look: freeLook(g, Number(g.code) || 0), online: true, conn, active: false, score: 0, away: 0 };
   g.order.push(id);
+  if (!g.owner) { g.owner = id; g.hostId = id; }
   // Quien llega con la partida empezada se incorpora cuando el juego lo permita.
   if (g.phase === 'play' && gameOf(g).joined) gameOf(g).joined(g, id);
   return g.players[id];
@@ -77,12 +79,19 @@ export function claim(g, id, now) {
   return true;
 }
 
+// Quien dirige lo deja y lo coge la primera persona que lo pida.
+export function resign(g, id) {
+  if (id !== g.hostId || !idle(g)) return false;
+  g.hostId = null;
+  return true;
+}
+
 export const online = (g) => list(g).filter((p) => p.online).length;
-export const canStart = (g) => (idle(g) || g.phase === 'intro') && online(g) >= gameOf(g).min;
+export const canStart = (g) => !g.blank && (idle(g) || g.phase === 'intro') && online(g) >= gameOf(g).min;
 
 export function choose(g, game) {
   if (!idle(g) || !GAMES[game]) return false;
-  g.game = game; g.phase = 'lobby'; g.step = 'lobby'; g.r = null;
+  g.game = game; g.blank = false; g.phase = 'lobby'; g.step = 'lobby'; g.r = null;
   return true;
 }
 
@@ -99,7 +108,7 @@ export function start(g, now, rnd = Math.random) {
 
 // El vídeo de cómo se juega solo sale si lo pone quien dirige. Al acabar se vuelve a la sala.
 export function explain(g, now) {
-  if (g.phase !== 'lobby') return false;
+  if (g.phase !== 'lobby' || g.blank) return false;
   g.phase = 'intro'; g.step = 'intro'; g.deadline = now + INTRO; g.span = INTRO; g.serial++;
   return true;
 }
@@ -139,7 +148,7 @@ export function tick(g, now, rnd = Math.random) {
 export function publicState(g) {
   const live = g.phase === 'play';
   return {
-    game: g.game, phase: g.phase, step: g.step, n: g.serial, owner: g.owner, host: g.hostId, winners: g.winners, paused: g.paused !== null ? 1 : 0,
+    game: g.game, blank: g.blank ? 1 : 0, phase: g.phase, step: g.step, n: g.serial, owner: g.owner, host: g.hostId, winners: g.winners, paused: g.paused !== null ? 1 : 0,
     players: list(g).map((p) => [p.id, p.name, p.score, p.online ? 1 : 0, live && gameOf(g).acted(g, p.id) ? 1 : 0, p.look]),
     x: live ? gameOf(g).pub(g) : null,
   };

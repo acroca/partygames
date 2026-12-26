@@ -208,6 +208,7 @@ button, input { font: inherit; color: inherit; }
 .url b { display: block; font: 700 112px/.95 Passion, Impact, sans-serif; letter-spacing: 2px; }
 .off { position: fixed; top: 0; left: 0; right: 0; padding: 10px; text-align: center; background: var(--pale); color: var(--ink); font-weight: 700; }
 
+.phone #name + .menu, .phone .error + .menu { margin-top: 20px; }
 .phone .menu button { text-align: left; margin: 0 0 12px; border-color: var(--ink); color: var(--ink); }
 .phone .menu .minoria { background: var(--pale); }
 .phone .menu .disimula { background: var(--pink); }

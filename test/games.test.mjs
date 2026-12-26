@@ -217,8 +217,7 @@ test('regata: llegar tarde a una palada no castiga la siguiente, pero aporrear s
 });
 
 test('sala: nombres repetidos, salidas, bloqueos y mínimos', () => {
-  const g = R.newRoom('10001', 'x', 'no-existe');
-  assert.equal(g.game, 'minoria');
+  const g = R.newRoom('10001', 'x', 'minoria');
   assert.equal(R.join(g, 'x', ' Ana ').name, 'Ana');
   assert.equal(R.join(g, 'y', 'ana').name, 'ana 2');
   assert.equal(R.start(g, 0, rnd), false);
@@ -282,6 +281,23 @@ test('sala: relevo cuando quien dirige se va, y avisos viejos que no desconectan
   assert.equal(R.claim(g, 'p1', 1000 + R.RELAY - 1), false);
   assert.equal(R.claim(g, 'p1', 1000 + R.RELAY), true);
   assert.deepEqual([g.hostId, g.owner], ['p1', 'p0']);
+});
+
+test('sala abierta desde la tele: dirige quien entra primero, elige juego y puede ceder el mando', () => {
+  const g = R.newRoom('10001', null, null);
+  assert.equal(R.vacant(g, 0), true);
+  ['a', 'b', 'c'].forEach((id) => R.join(g, id, id, 'c1'));
+  assert.deepEqual([g.owner, g.hostId, R.publicState(g).blank], ['a', 'a', 1]);
+  assert.equal(R.start(g, 0, rnd), false, 'sin juego elegido no se empieza');
+  assert.equal(R.explain(g, 0), false);
+  assert.equal(R.resign(g, 'b'), false);
+  assert.equal(R.resign(g, 'a'), true);
+  R.join(g, 'd', 'd', 'c1'); assert.equal(g.hostId, null);
+  assert.equal(R.claim(g, 'b', 0), true);
+  assert.deepEqual([g.owner, g.hostId], ['a', 'b']);
+  assert.equal(R.choose(g, 'minoria'), true);
+  assert.equal(R.start(g, 0, rnd), true);
+  assert.equal(R.resign(g, 'b'), false, 'a media partida no se deja');
 });
 
 test('sala: pausar congela el tiempo y los toques; dejar la partida conserva los puntos', () => {

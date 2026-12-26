@@ -36,11 +36,10 @@ export function startPhone(room) {
     esc(GAMES[k].name) + '</b><span>' + esc(GAMES[k].short) + ' Desde ' + GAMES[k].min + ' personas.</span></button>').join('') + '</div>';
 
   function home(error) {
-    page('<main class="paper"><h1>Party Games</h1><p class="lead">Una tele, y cada uno con su móvil.</p>' +
-      '<form id="new">' + field() + (error ? '<p class="error" role="alert">' + esc(error) + '</p>' : '') +
-      '<h2>Crea una partida</h2>' + menu() + '</form>' +
-      '<form id="old"><h2>O entra en una</h2><label for="code">Código de la partida</label><input id="code" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" required>' +
-      '<div class="pair"><button value="play">Jugar</button><button value="tv">Usar como tele</button></div></form></main>');
+    page('<main class="paper"><h1>Party Games</h1><p class="lead">Abre <b>' + esc(pretty(tvUrl('tv'))).replace(/\//g, '/<wbr>') + '</b> en la tele y escanea el QR que sale.</p>' +
+      '<form id="new"><h2>O crea la partida aquí</h2>' + field() + (error ? '<p class="error" role="alert">' + esc(error) + '</p>' : '') + menu() + '</form>' +
+      '<form id="old"><h2>O entra con un código</h2><label for="code">Código de la partida</label><input id="code" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" required>' +
+      '<div class="pair"><button value="play">Jugar</button><button value="tv" formnovalidate>Usar como tele</button></div></form></main>');
     let game = 'minoria', mode = 'play';
     [].forEach.call(root.querySelectorAll('.menu button'), (b) => b.addEventListener('click', () => { game = b.getAttribute('data-game'); }));
     [].forEach.call(root.querySelectorAll('#old button'), (b) => b.addEventListener('click', () => { mode = b.value; }));
@@ -48,6 +47,7 @@ export function startPhone(room) {
     $('#old').addEventListener('submit', (e) => {
       e.preventDefault();
       const code = $('#code').value.trim();
+      if (mode === 'tv' && !code) { location.href = BASE + 'tv'; return; }
       if (!validRoom(code)) { $('#code').setCustomValidity('Ese código no es válido'); $('#code').reportValidity(); return; }
       location.href = BASE + (mode === 'tv' ? code : '?j=' + code);
     });
@@ -102,6 +102,8 @@ export function startPhone(room) {
           // Un menú olvidado no tapa lo siguiente que haya que tocar.
           if (st && st.step !== d.step && Date.now() - options > 6000) options = 0;
           st = d;
+          // La sala la abrió la tele y este móvil fue el primero: a partir de ahora responde por ella.
+          if (d.owner === me.id && !me.owner) { me.owner = true; store.set('me:' + room, me); }
         }
         sync(); render();
       },
@@ -113,7 +115,7 @@ export function startPhone(room) {
   const mine = () => (st ? st.players.filter((p) => p[0] === me.id)[0] : null);
   const send = (d) => net.pub(room + '/in', Object.assign({ id: me.id }, d));
   // El móvil que creó la sala, o quien la dirige ahora, responde por ella: permite abrir o cambiar de tele.
-  function vouch() { net.pub(room + '/host', { id: me.owner ? me.id : st.owner, game: me.game, st: st && { game: st.game, n: st.n, host: st.host, players: st.players } }); }
+  function vouch() { net.pub(room + '/host', { id: me.owner ? me.id : st.owner, game: me.game, st: st && { game: st.blank ? null : st.game, n: st.n, host: st.host, players: st.players } }); }
   const pending = () => sent && sent.n === st.n && sent.step === st.step;
 
   // La medida más rápida es la más fiable: el error es, como mucho, la mitad de lo que tardó.
@@ -184,7 +186,7 @@ export function startPhone(room) {
       if (p[4] || pending()) return add(own(dark('Hecho', 'Mira la tele.')));
       return add(own(VIEWS[st.game].phone({ st, id: me.id, before, mine: sent && sent.n === st.n ? sent.d : null, name: (id) => (st.players.filter((q) => q[0] === id)[0] || [])[1] || '' })));
     }
-    if (boss && picking) return '<main class="paper"><h1>Elige juego</h1>' + menu(st.game) + button('pick', 'Volver', 'quiet') + '</main>';
+    if (boss && (picking || st.blank)) return '<main class="paper"><h1>¿A qué jugamos?</h1>' + menu(st.blank ? '' : st.game) + (st.blank ? '' : button('pick', 'Volver')) + button('resign', 'Que dirija otra persona', 'quiet') + '</main>';
     if (!end) {
       return own(dark('Hola, ' + esc(p[1]), 'Este es tu personaje. Mira la tele.', (boss ? begin() + button('video', 'Ver cómo se juega') + button('pick', 'Cambiar de juego') : relay) + button('look', 'Cambiar de personaje') + (boss ? mute : button('quit', 'Salir', 'quiet'))));
     }
@@ -234,6 +236,7 @@ export function startPhone(room) {
       else if (what === 'pick') { picking = !picking; render(); }
       else if (what === 'quit') quit();
       else if (what === 'close') { if (cmd.getAttribute('data-sure')) send({ t: 'close' }); else { cmd.setAttribute('data-sure', '1'); cmd.textContent = 'Toca otra vez para cerrar la sala'; } }
+      else if (what === 'resign') { picking = false; send({ t: 'resign' }); }
       else if (what === 'options') { options = options ? 0 : Date.now(); render(); }
       else if (what === 'pause' || what === 'abort') { options = 0; send({ t: what }); render(); }
       else if (['video', 'skip', 'mute', 'look', 'claim'].indexOf(what) >= 0) send({ t: what });

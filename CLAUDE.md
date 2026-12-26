@@ -8,14 +8,14 @@ Juegos web en español para una tele y muchos móviles. Ver README.md para los j
 - Los móviles no muestran un resultado antes que la tele.
 
 ## Estructura
-- `src/room.js`: la sala (jugadores, puntos, juego en marcha, pausa y relevo). `owner` es el móvil que la creó; `hostId`, quien la dirige ahora. `src/tv.js` la ejecuta: la tele tiene el estado y el reloj, y publica a los móviles.
+- `src/room.js`: la sala (jugadores, puntos, juego en marcha, pausa y relevo). `owner` es el móvil que la creó, o el primero que entró si la abrió la tele; `hostId`, quien la dirige ahora; `blank`, que aún no hay juego elegido. `src/tv.js` la ejecuta: la tele tiene el estado y el reloj, y publica a los móviles.
 - `src/phone.js`: pinta lo que dice la tele y reenvía lo que aún no se refleja.
 - `src/net.js`: MQTT. La primera cifra del código de sala elige el broker. Sin mensajes retenidos: EMQX los descarta en silencio, así que quien llega pregunta en `ask` y contestan la tele y el móvil creador.
 - En Regata cada toque lleva la hora a la que se hizo, en el reloj de la tele: el móvil la calcula con mensajes `ping`/`pong`. Así no importa que unos móviles tarden más que otros (`timed` en la vista, `tap` en las reglas).
 - `src/sound.js`: música y efectos generados, sin archivos. Solo suenan en la tele.
 - `src/games/<juego>.js`: reglas, sin DOM ni red. `<juego>.data.js`: contenido.
 - `src/views/<juego>.js`: qué pintan la tele (`tv[paso]`) y el móvil (`phone`), y qué suena (`music`, `cue`). `face.js` dibuja los personajes.
-- `scripts/build.mjs`: un solo HTML, copiado como `404.html` para que `/partygames/12345` funcione en Pages.
+- `scripts/build.mjs`: un solo HTML, copiado como `404.html` para que `/partygames/12345` funcione en Pages, y como `tv.html` para `/partygames/tv`, donde la tele abre la sala sin escribir códigos.
 
 ## Añadir un juego
 1. Reglas en `src/games/`: `id, name, min, short, rule, start, act, acted, early, next, pub` (y `joined` si alguien puede entrar a media partida). `acted` solo es cierto durante el paso en el que se toca.

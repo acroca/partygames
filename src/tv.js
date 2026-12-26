@@ -1,6 +1,6 @@
 // Pantalla de la tele. Es la que manda: guarda el estado, lleva el reloj y publica a los móviles.
 import qrcode from 'qrcode-generator';
-import { connect, uid } from './net.js';
+import { connect, createRoom, uid } from './net.js';
 import * as R from './room.js';
 import { VIEWS } from './views/index.js';
 import { fit, nameOf, faceOf, confetti } from './views/kit.js';
@@ -8,9 +8,27 @@ import { intro, rolling } from './views/intro.js';
 import { $, esc, plural, names, joinUrl, pretty, BASE, store } from './util.js';
 import * as sound from './sound.js';
 
-export function startTv(code) {
+// Cuánto recuerda la tele una sala sin ayuda de ningún móvil: da para apagarla y seguir después de comer.
+const KEEP = 3 * 3600000;
+const page = (title, text) => '<main class="msg"><h1>' + esc(title) + '</h1><p>' + esc(text) + '</p></main>';
+
+// La tele abre la sala y la dirige quien escanee primero. Si se recarga, vuelve a la misma.
+export function openTv() {
+  const last = store.get('tv'), saved = last && store.get('tv:' + last);
+  if (saved && Date.now() - saved.at < KEEP) { startTv(last); return; }
+  document.documentElement.className = 'tv';
+  document.documentElement.style.setProperty('--u', Math.min(innerWidth / 160, innerHeight / 90) + 'px');
+  $('#app').innerHTML = page('Preparando la sala…', '');
+  createRoom().then((code) => { store.set('tv', code); startTv(code, true); }, () => {
+    $('#app').innerHTML = page('Sin conexión', 'Reintentando…');
+    setTimeout(openTv, 3000);
+  });
+}
+
+// `fresh`: sala nueva, abierta desde la tele. Si no, la ha creado un móvil o ya estaba en marcha.
+export function startTv(code, fresh) {
   const root = $('#app'), inst = uid();
-  let g = null, net = null, host = null, stopped = false, shown = '', lastSec = -1, pubTimer = null, wait = null, lock = null;
+  let g = null, net = null, host = null, stopped = false, over = false, shown = '', lastSec = -1, pubTimer = null, wait = null, lock = null;
 
   document.documentElement.className = 'tv';
   const size = () => {
@@ -18,8 +36,10 @@ export function startTv(code) {
     fitAll();
   };
   addEventListener('resize', size);
-  addEventListener('click', wake);
+  const again = () => { if (over) location.href = BASE + 'tv'; return over; };
+  addEventListener('click', () => { if (!again()) wake(); });
   addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && again()) return;
     const first = !sound.audible();
     wake();
     // La primera pulsación solo activa el sonido. Después, OK empieza la partida o quita el vídeo.
@@ -58,16 +78,17 @@ export function startTv(code) {
       else if (t === 'host' && d) {
         host = d;
         // Un código reutilizado por otra sala deja sin valor lo que esta tele recordaba.
-        if (g && g.owner !== d.id) g = null;
+        if (g && g.owner && g.owner !== d.id) g = null;
         if (!g) begin();
       } else if (t === 'tv' && g && d) {
         if (d.inst !== inst && d.on) stop('La partida sigue en otra pantalla', 'Recarga esta página para traerla aquí.');
       } else if (t === 'in' && g && d) input(d);
     },
   });
+  if (fresh) { g = R.newRoom(code, null, null); changed(); }
   setInterval(loop, 100);
   // Latido: repara mensajes perdidos y dice a los móviles que la tele sigue viva.
-  setInterval(() => { if (g) publish(); else if (!stopped) ask(); }, 4000);
+  setInterval(() => { if (g) { publish(); if (g.phase === 'lobby' && !stopped) lobbyLive(); } else if (!stopped) ask(); }, 4000);
 
   function announce() { net.pub(code + '/tv', { inst, on: true }); }
   function ask() { net.pub(code + '/ask', {}); }
@@ -75,9 +96,9 @@ export function startTv(code) {
   function begin() {
     if (g || stopped) return;
     const saved = store.get('tv:' + code), now = Date.now();
-    if (saved && (host ? saved.owner === host.id : now - saved.at < 3600000)) g = saved;
+    if (saved && (host ? saved.owner === host.id : now - saved.at < KEEP)) g = saved;
     else if (!host) {
-      message('No encuentro la partida ' + code, 'Comprueba el código y deja abierto el móvil que la ha creado.');
+      message('No encuentro la partida ' + code, 'Comprueba el código y deja abierto el móvil que la ha creado. O abre ' + pretty(location.origin + BASE) + 'tv y escanea el QR.');
       return;
     } else {
       const old = host.st;
@@ -108,6 +129,7 @@ export function startTv(code) {
     else if (d.t === 'look') { R.changeLook(g, id); sound.play('pop'); }
     else if (d.t === 'claim') { if (!R.claim(g, id, now)) return; }
     else if (!mine) return;
+    else if (d.t === 'resign') { if (!R.resign(g, id)) return; }
     else if (d.t === 'start') { if (!R.start(g, now)) return; cue(); }
     else if (d.t === 'video') { if (!R.explain(g, now)) return; }
     else if (d.t === 'skip') { if (!R.endIntro(g)) return; }
@@ -118,7 +140,8 @@ export function startTv(code) {
     else if (d.t === 'close') {
       net.pub(code + '/state', { end: true });
       store.del('tv:' + code);
-      stop('¡Hasta la próxima!', 'Para jugar otra vez, crea una partida desde el móvil en ' + pretty(location.origin + BASE));
+      over = true;
+      stop('¡Hasta la próxima!', 'Para jugar otra vez, pulsa OK.');
       return;
     } else return;
     changed();
@@ -160,11 +183,11 @@ export function startTv(code) {
 
   // ---------- Pintado ----------
   function message(title, text) {
-    root.innerHTML = '<main class="msg"><h1>' + esc(title) + '</h1><p>' + esc(text) + '</p></main>';
+    root.innerHTML = page(title, text);
   }
 
   function render() {
-    const key = [g.phase, g.step, g.game, g.serial].join(':');
+    const key = [g.phase, g.step, g.game, g.serial, g.blank ? 1 : 0].join(':');
     if (key !== shown) {
       shown = key; lastSec = -1;
       root.innerHTML = g.phase === 'lobby' ? lobby() : g.phase === 'end' ? end() : g.phase === 'intro' ? intro(g) : VIEWS[g.game].tv[g.step](g);
@@ -195,10 +218,10 @@ export function startTv(code) {
     })();
   }
 
-  const hostName = () => nameOf(g, g.hostId) || 'quien ha creado la partida';
+  const hostName = () => nameOf(g, g.hostId) || 'quien dirija la partida';
 
   function lobby() {
-    const qr = qrcode(0, 'M'), game = R.gameOf(g);
+    const qr = qrcode(0, 'M'), game = g.blank ? { name: 'Party Games', rule: 'Escanead el QR con el móvil. La primera persona que entra elige el juego.' } : R.gameOf(g);
     qr.addData(joinUrl(code)); qr.make();
     return '<main class="lobby ' + g.game + '"><div class="scan"><div class="qr">' + qrSvg(qr) + '</div>' +
       '<p><b>Escanea para entrar</b><br>o ve a ' + esc(pretty(location.origin + BASE)) + '<br>con el código <b>' + code + '</b></p></div>' +
@@ -219,7 +242,10 @@ export function startTv(code) {
       if (el.getAttribute('data-look') !== String(p.look)) { el.setAttribute('data-look', p.look); el.innerHTML = faceOf(g, p.id) + '<b>' + esc(p.name) + '</b>'; }
       el.className = p.online ? '' : 'away';
     });
-    $('#status').textContent = missing > 0
+    $('#status').textContent = !ps.length ? ''
+      : R.vacant(g, Date.now()) ? 'Que alguien pulse «Dirigir yo la partida» en su móvil'
+      : g.blank ? hostName() + ' elige el juego en su móvil'
+      : missing > 0
       ? (missing === 1 ? 'Falta 1 persona para empezar' : 'Faltan ' + missing + ' personas para empezar')
       : plural(ps.length, 'persona', 'personas') + '. Empieza ' + hostName() + ' desde su móvil';
   }
