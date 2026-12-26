@@ -281,10 +281,8 @@ test('ingenio: con 3 votan todos lo de los demás; con mucha gente no se eterniz
   assert.deepEqual(g.r.cast, ['p0', 'p1', 'p2', 'p4']);
 });
 
-test('ingenio: frases de sobra, distintas y que caben', () => {
-  assert.equal(new Set(PROMPTS).size, PROMPTS.length);
-  assert.ok(PROMPTS.length >= 25 * 14, 'unas 25 partidas con mucha gente');
-  PROMPTS.forEach((q) => assert.ok(q.length <= 80 && !/_{5}|[^_]_{1,3}[^_]/.test(q), q));
+test('ingenio: huecos bien escritos y comodines que caben', () => {
+  PROMPTS.forEach((q) => assert.ok(!/_{5}|[^_]_{1,3}[^_]/.test(q), q));
   SPARES.forEach((t) => assert.equal(I.clean(t), t));
 });
 
@@ -424,6 +422,9 @@ test('contenido: hay de sobra, sin repetidos, se lee desde el sofá y es apto de
     minoria: [QUESTIONS, QUESTIONS.reduce((all, q) => all.concat(q), []), 7, 27],
     disimula: [SCENES, SCENES, D.ROUNDS, 48],
     apuestas: [DUELS, DUELS.map((d) => d[0]), A.rounds(10), 58],
+    // Con 12 personas: dos rondas de seis duelos y dos grupos en la última.
+    ingenio: [PROMPTS, PROMPTS, 14, 75],
+    comodines: [SPARES, SPARES, 2, I.MAX],
   };
   const adult = /\b(vino|cerveza|copas?|alcohol|borrach\w*|resaca|fum\w*|tabaco|cigarr\w*|ex|novi[oa]s?|bes[oa]\w*|sex\w*|desnud\w*|boda|divorcio|hipoteca|funeral|misa|muert\w*|matar|pistola|sangre|lotería|gasolina|tatuaje|idiota|tont[oa]s? del|culo|mierda)\b/i;
   for (const id in sets) {

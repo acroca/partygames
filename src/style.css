@@ -317,6 +317,11 @@ button, input { font: inherit; color: inherit; }
   .ballot span { font-size: 32px; }
   .ballot .shape { width: 30px; height: 30px; margin-bottom: 8px; }
 }
+@media (max-height: 500px) and (orientation: portrait) {
+  .phone .menu button { min-height: 0; margin-bottom: 6px; padding: 4px 10px 5px; }
+  .menu b { font-size: 22px; margin-bottom: 1px; }
+  .menu span { font-size: 13px; line-height: 1.15; }
+}
 @media (max-height: 560px) and (orientation: landscape) { .menu { display: flex; flex-wrap: wrap; justify-content: space-between; } .phone .menu button { width: 49%; } .phone .ballot { flex-direction: row; flex-wrap: wrap; } .ballot p { width: 100%; padding: 8px; } .phone .ballot button { height: calc(100% - 46px); } }
 
 @keyframes pop { from { transform: scale(.3); opacity: 0; } }

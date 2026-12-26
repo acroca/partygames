@@ -1,5 +1,5 @@
 // Frases para completar. `____` es el hueco; las que no lo llevan se contestan tal cual.
-// Aptas desde 8 años: nada de alcohol, sexo, violencia ni burlas a una persona de la sala.
+// Aptas desde 8 años: nada de alcohol, sexo, violencia ni burlas.
 // Tienen que entenderse sin saber nada especial y admitir muchas respuestas cortas.
 export const PROMPTS = [
   // En casa
@@ -169,7 +169,7 @@ export const PROMPTS = [
   'Lo que dice el ordenador cuando nadie lo mira',
   'La inteligencia artificial todavía no sabe ____',
   'Una silla con un botón que nadie debe pulsar, porque ____',
-  'El coche no necesita gasolina, funciona con ____',
+  'El coche del futuro funciona con ____',
   'El mensaje de voz más largo del mundo iba sobre ____',
   'Un emoji que falta: ____',
   'El grupo del móvil de los Reyes Magos se llama ____',
@@ -200,7 +200,7 @@ export const PROMPTS = [
   'Papá Noel ha cambiado los renos por ____',
   'El jersey navideño más feo lleva dibujado ____',
   'Lo que se oye en la cena de Nochebuena: «¡Otra vez ____!»',
-  'La lotería de Navidad ha tocado en ____',
+  'El muñeco de nieve no tiene nariz de zanahoria, tiene ____',
   'Un juego de mesa con un nombre horrible',
   'El Ratoncito Pérez usa los dientes para ____',
   'Lo peor que puedes gritar mientras soplas las velas',
@@ -211,7 +211,7 @@ export const PROMPTS = [
   'Última hora: ____ se escapa del zoo y va directo al supermercado',
   'El titular del periódico de mañana: «Encuentran ____ en la Luna»',
   'Un grupo de música formado por abuelos se llamaría ____',
-  'La canción del verano: «Muévelo como ____»',
+  'La canción del verano: «Baila como ____»',
   'Un libro que nadie terminaría: «Historia completa de ____»',
   'La segunda parte que nadie pidió: «____ 2»',
   'Un instrumento musical hecho con ____',
@@ -251,7 +251,7 @@ export const PROMPTS = [
   'El grito de ánimo del equipo que siempre pierde',
   'El médico me ha recetado ____ tres veces al día',
   'Un equipo de fútbol con un nombre que da risa',
-  'El trofeo no era una copa, era ____',
+  'El trofeo de los campeones es ____',
   'El arqueólogo desenterró ____',
   'La camarera se equivocó y me trajo ____',
   'El científico loco ha cruzado un tomate con ____',
@@ -291,7 +291,7 @@ export const PROMPTS = [
   'Una colonia con olor a ____',
   'El peinado de moda se llama ____',
   'Lo que hacen las cosquillas cuando nadie se ríe',
-  'Un tatuaje de mentira del que te arrepentirías enseguida',
+  'Una calcomanía que nadie se pondría en la frente',
   'Tengo un ruido en la barriga que suena como ____',
   'En el bolsillo de este abrigo viejo hay ____',
   'Los pantalones del futuro tendrán ____',
@@ -355,7 +355,7 @@ export const PROMPTS = [
   'Duermo mejor que ____',
   'Corre como si le persiguiera ____',
   'Algo que nunca verás en un supermercado: ____',
-  'Algo que no se debe hacer en una boda: ____',
+  'Algo que no se debe hacer en una biblioteca: ____',
   'Algo que no deberías llevar a la piscina: ____',
   'Algo que suena mejor de lo que es: ____',
   'Algo que da más miedo de noche que de día: ____',
