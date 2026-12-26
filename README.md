@@ -8,7 +8,7 @@ Juegos de grupo para una tele y los móviles de toda la sala: https://acroca.com
 4. Quien dirige puede poner en la tele un vídeo de 30 segundos que explica cómo va el juego («Ver cómo se juega»), y pausarlo o quitarlo cuando quiera.
 5. Al acabar, quien dirige puede repetir o cambiar de juego. La gente y los puntos se conservan.
 
-También se puede empezar desde un móvil, en `acroca.com/partygames`: se elige juego y sale una dirección corta (`acroca.com/partygames/12345`) para escribirla en la tele.
+Si se cambia de tele a media partida, el móvil de quien dirige enseña la dirección que hay que abrir en la nueva (`acroca.com/partygames/12345`).
 
 Cada persona recibe un personaje distinto, que puede cambiar en la sala. Quien dirige tiene en su móvil un menú de opciones para pausar, quitar el sonido o dejar la partida a medias; si se queda sin conexión, otra persona puede coger el relevo. La tele pone música y efectos después de pulsar OK en el mando.
 

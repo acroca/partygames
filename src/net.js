@@ -1,7 +1,7 @@
 // Mensajería entre pantallas. GitHub Pages solo sirve archivos, así que la tele y los
 // móviles se hablan por MQTT sobre WebSocket a través de un broker público.
 // EMQX descarta en silencio los mensajes retenidos, así que no se usan: quien llega
-// pregunta en «ask», y contestan la tele (con el estado) y el móvil que creó la sala.
+// pregunta en «ask», y contestan la tele (con el estado) y los móviles del primero que entró y de quien dirige.
 import Paho from 'paho-mqtt';
 
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);

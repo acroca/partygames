@@ -1,5 +1,5 @@
 // Pantalla del móvil. Pinta lo que dice la tele y manda, como mucho, un toque por paso.
-import { connect, createRoom, validRoom, uid } from './net.js';
+import { connect, validRoom, uid } from './net.js';
 import { GAMES } from './room.js';
 import { VIEWS } from './views/index.js';
 import { dark, paper } from './views/kit.js';
@@ -29,27 +29,44 @@ export function startPhone(room) {
     navigator.wakeLock.request('screen').then((l) => { lock = l; }, () => {});
   }
 
+  // Pinta una pantalla entera: el fondo llega a los bordes y, si algo no cabe a lo alto, se reduce hasta que quepa.
+  function paint(html) {
+    root.innerHTML = html;
+    const main = getComputedStyle(root.firstChild).backgroundColor, clear = !main || main === 'transparent' || /, 0\)$/.test(main);
+    document.body.style.background = clear ? '' : main;
+    $('meta[name=theme-color]').setAttribute('content', clear ? '#20123A' : main);
+    fit();
+  }
+  function fit() {
+    const page = document.documentElement, main = root.firstChild;
+    if (!main) return;
+    const over = () => page.scrollHeight > page.clientHeight + 1;
+    main.style.zoom = '';
+    for (let z = 95; over() && z >= 50; z -= 5) main.style.zoom = z / 100;
+    // Solo si de verdad no cabe (un navegador sin zoom, letra enorme) se puede desplazar.
+    page.style.overflow = over() ? '' : 'hidden';
+  }
+  // Con el teclado abierto no se toca nada: la pantalla encoge un momento y vuelve.
+  addEventListener('resize', () => { const el = document.activeElement; if (!el || el.tagName !== 'INPUT') fit(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+
   // ---------- Portada y entrada ----------
-  function page(html) { shown = ''; root.innerHTML = html; }
+  function page(html) { shown = ''; paint(html); }
   const field = () => '<label for="name">Tu nombre</label><input id="name" maxlength="14" autocomplete="given-name" required value="' + esc(store.get('name') || '') + '">';
   const menu = (current) => '<div class="menu">' + Object.keys(GAMES).map((k) => '<button class="' + k + '" data-game="' + k + '"' + (k === current ? ' aria-current="true"' : '') + '><b>' +
     esc(GAMES[k].name) + '</b><span>' + esc(GAMES[k].short) + ' Desde ' + GAMES[k].min + ' personas.</span></button>').join('') + '</div>';
 
-  function home(error) {
-    page('<main class="paper"><h1>Party Games</h1><p class="lead">Abre <b>' + esc(pretty(tvUrl('tv'))).replace(/\//g, '/<wbr>') + '</b> en la tele y escanea el QR que sale.</p>' +
-      '<form id="new"><h2>O crea la partida aquí</h2>' + field() + (error ? '<p class="error" role="alert">' + esc(error) + '</p>' : '') + menu() + '</form>' +
-      '<form id="old"><h2>O entra con un código</h2><label for="code">Código de la partida</label><input id="code" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" required>' +
-      '<div class="pair"><button value="play">Jugar</button><button value="tv" formnovalidate>Usar como tele</button></div></form></main>');
-    let game = 'minoria', mode = 'play';
-    [].forEach.call(root.querySelectorAll('.menu button'), (b) => b.addEventListener('click', () => { game = b.getAttribute('data-game'); }));
-    [].forEach.call(root.querySelectorAll('#old button'), (b) => b.addEventListener('click', () => { mode = b.value; }));
-    $('#new').addEventListener('submit', (e) => { e.preventDefault(); create($('#name').value.trim(), game); });
+  function home() {
+    page('<main class="paper"><h1>Party Games</h1><ol class="steps">' +
+      '<li>Abre <b>' + esc(pretty(tvUrl('tv'))).replace(/\//g, '/<wbr>') + '</b> en la tele.</li>' +
+      '<li>Escanead el QR con los móviles.</li><li>Quien entra primero elige el juego.</li></ol>' +
+      '<form id="old"><label for="code">¿No puedes escanearlo? Escribe el código</label><input id="code" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off" required>' +
+      '<button>Entrar</button></form><a class="btn big" href="' + BASE + 'tv">Esta pantalla es la tele</a></main>');
     $('#old').addEventListener('submit', (e) => {
       e.preventDefault();
       const code = $('#code').value.trim();
-      if (mode === 'tv' && !code) { location.href = BASE + 'tv'; return; }
       if (!validRoom(code)) { $('#code').setCustomValidity('Ese código no es válido'); $('#code').reportValidity(); return; }
-      location.href = BASE + (mode === 'tv' ? code : '?j=' + code);
+      location.href = BASE + '?j=' + code;
     });
     $('#code').addEventListener('input', () => $('#code').setCustomValidity(''));
   }
@@ -64,18 +81,6 @@ export function startPhone(room) {
     me = who;
     store.set('name', me.name);
     store.set('me:' + room, me);
-  }
-
-  function create(name, game) {
-    if (!name) return;
-    const id = uid();
-    page(dark('Creando partida…'));
-    createRoom().then((code) => {
-      room = code;
-      remember({ id, name, owner: true, game });
-      history.replaceState(null, '', BASE + '?j=' + room);
-      enter();
-    }, () => home('No se ha podido conectar. Revisa la conexión y vuelve a intentarlo.'));
   }
 
   // ---------- Partida ----------
@@ -114,8 +119,8 @@ export function startPhone(room) {
 
   const mine = () => (st ? st.players.filter((p) => p[0] === me.id)[0] : null);
   const send = (d) => net.pub(room + '/in', Object.assign({ id: me.id }, d));
-  // El móvil que creó la sala, o quien la dirige ahora, responde por ella: permite abrir o cambiar de tele.
-  function vouch() { net.pub(room + '/host', { id: me.owner ? me.id : st.owner, game: me.game, st: st && { game: st.blank ? null : st.game, n: st.n, host: st.host, players: st.players } }); }
+  // El primer móvil que entró, o el que dirige ahora, responde por ella: permite abrir o cambiar de tele.
+  function vouch() { net.pub(room + '/host', { id: me.owner ? me.id : st.owner, st: st && { game: st.blank ? null : st.game, n: st.n, host: st.host, players: st.players } }); }
   const pending = () => sent && sent.n === st.n && sent.step === st.step;
 
   // La medida más rápida es la más fiable: el error es, como mucho, la mitad de lo que tardó.
@@ -143,7 +148,7 @@ export function startPhone(room) {
     closed = true;
     store.del('me:' + room);
     net.close();
-    page(dark('¡Hasta la próxima!', 'Gracias por jugar.', '<a class="btn" href="' + BASE + '">Crear otra</a>'));
+    page(dark('¡Hasta la próxima!', 'Gracias por jugar. Para otra partida, escanea el QR nuevo de la tele.'));
   }
   function quit() {
     closed = true;
@@ -154,13 +159,14 @@ export function startPhone(room) {
 
   function waiting() {
     if (!up) return dark('Conectando…');
-    if (!me.owner && !(st && st.host === me.id)) return dark(seen ? 'La tele se ha desconectado' : 'Esperando a la tele…', seen ? 'La partida sigue en cuanto vuelva.' : 'Si no aparece, escanea otra vez el QR.');
-    return '<main class="paper"><h1>' + (seen ? 'La tele se ha desconectado' : 'Abre esto en la tele') + '</h1>' +
+    if (!me.owner && !(st && st.host === me.id)) return dark(seen ? 'La tele no responde' : 'Esperando a la tele…', seen ? 'La partida sigue en cuanto vuelva.' : 'Si no aparece, escanea otra vez el QR.');
+    return '<main class="paper"><h1>' + (seen ? 'La tele no responde' : 'Esperando a la tele…') + '</h1>' +
       '<p class="url">' + esc(pretty(tvUrl(''))).replace(/\//g, '/<wbr>') + '<b>' + room + '</b></p>' +
-      '<p class="lead">Escríbelo en el navegador de la tele. Allí saldrá el QR para que entre todo el mundo.</p>' +
+      '<p class="lead">Abre esta dirección en la tele y seguís donde estabais.</p>' +
       '<button class="go" data-do="share">Compartir enlace</button></main>';
   }
 
+  const pair = (a, b) => '<div class="pair">' + a + b + '</div>';
   const button = (what, label, cls) => '<button data-do="' + what + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + label + '</button>';
 
   function screen() {
@@ -181,14 +187,14 @@ export function startPhone(room) {
     if (st.phase === 'play') {
       if (boss && options) return dark('Opciones', '', button('pause', st.paused ? 'Seguir jugando' : 'Pausar', 'go') + mute + button('abort', 'Dejar esta partida') + button('options', 'Volver', 'quiet'));
       const more = boss ? button('options', 'Opciones', 'quiet corner') : '';
-      const add = (html) => (/^<main class="(dark|paper)/.test(html) ? html.replace(/<\/main>$/, more + '</main>') : html);
+      const add = (html) => (/^<main class="(dark|paper)/.test(html) ? html.replace(/^<main class="/, '$&boss ').replace(/<\/main>$/, more + '</main>') : html);
       if (st.paused) return add(own(dark('En pausa', boss ? '' : 'Enseguida seguimos.', boss ? button('pause', 'Seguir jugando', 'go') : relay)));
       if (p[4] || pending()) return add(own(dark('Hecho', 'Mira la tele.')));
       return add(own(VIEWS[st.game].phone({ st, id: me.id, before, mine: sent && sent.n === st.n ? sent.d : null, name: (id) => (st.players.filter((q) => q[0] === id)[0] || [])[1] || '' })));
     }
-    if (boss && (picking || st.blank)) return '<main class="paper"><h1>¿A qué jugamos?</h1>' + menu(st.blank ? '' : st.game) + (st.blank ? '' : button('pick', 'Volver')) + button('resign', 'Que dirija otra persona', 'quiet') + '</main>';
+    if (boss && (picking || st.blank)) return '<main class="paper pick"><h1>¿A qué jugamos?</h1>' + menu(st.blank ? '' : st.game) + (st.blank ? '' : button('pick', 'Volver')) + button('resign', 'Que dirija otra persona', 'quiet') + '</main>';
     if (!end) {
-      return own(dark('Hola, ' + esc(p[1]), 'Este es tu personaje. Mira la tele.', (boss ? begin() + button('video', 'Ver cómo se juega') + button('pick', 'Cambiar de juego') : relay) + button('look', 'Cambiar de personaje') + (boss ? mute : button('quit', 'Salir', 'quiet'))));
+      return own(dark('Hola, ' + esc(p[1]), 'Este es tu personaje. Mira la tele.', boss ? begin() + pair(button('video', 'Ver cómo se juega'), button('pick', 'Cambiar de juego')) + pair(button('look', 'Cambiar de personaje'), mute) : relay + button('look', 'Cambiar de personaje') + button('quit', 'Salir', 'quiet')));
     }
     const won = st.winners.indexOf(me.id) >= 0;
     return own((won ? paper : dark)(won ? '¡Has ganado!' : 'Fin de la partida', 'Llevas ' + plural(p[2], 'punto', 'puntos') + '.', boss ? go('Otra partida') + button('pick', 'Cambiar de juego') + button('close', 'Terminar por hoy', 'quiet') : relay));
@@ -200,7 +206,7 @@ export function startPhone(room) {
     if (html === shown) return;
     // Solo se anima al cambiar de pantalla, no cuando cambia un número.
     const same = title(html) === title(shown);
-    root.innerHTML = html;
+    paint(html);
     root.firstChild.classList.add(same ? 'still' : 'in');
     shown = html;
     // Un toque de atención cuando hay que hacer algo (iPhone no lo permite desde la web).

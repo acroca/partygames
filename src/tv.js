@@ -25,7 +25,7 @@ export function openTv() {
   });
 }
 
-// `fresh`: sala nueva, abierta desde la tele. Si no, la ha creado un móvil o ya estaba en marcha.
+// `fresh`: sala nueva, abierta desde la tele. Si no, ya estaba en marcha.
 export function startTv(code, fresh) {
   const root = $('#app'), inst = uid();
   let g = null, net = null, host = null, stopped = false, over = false, shown = '', lastSec = -1, pubTimer = null, wait = null, lock = null;
@@ -98,7 +98,7 @@ export function startTv(code, fresh) {
     const saved = store.get('tv:' + code), now = Date.now();
     if (saved && (host ? saved.owner === host.id : now - saved.at < KEEP)) g = saved;
     else if (!host) {
-      message('No encuentro la partida ' + code, 'Comprueba el código y deja abierto el móvil que la ha creado. O abre ' + pretty(location.origin + BASE) + 'tv y escanea el QR.');
+      message('No encuentro la partida ' + code, 'Comprueba el código y deja abierto el móvil de quien dirige. Para empezar otra, abre ' + pretty(location.origin + BASE) + 'tv');
       return;
     } else {
       const old = host.st;

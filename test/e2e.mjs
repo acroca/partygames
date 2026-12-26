@@ -11,16 +11,40 @@ const shots = fileURLToPath(new URL('./shots/', import.meta.url));
 mkdirSync(shots, { recursive: true });
 const NAMES = ['Marta', 'Leo', 'Abuela Carmen', 'Ñaki', 'Sofía'];
 const HOME = 'http://localhost:8090/partygames/';
-const PHONE = { width: 390, height: 844 }, TV = { width: 1920, height: 1080 };
+// Lo que deja ver Safari con sus barras en un iPhone normal; los demás móviles, de estrecho a ancho.
+const PHONE = { width: 390, height: 664 };
+const SIZES = [[320, 454], [360, 640], [375, 553], [412, 780], [430, 740]].map((s) => ({ width: s[0], height: s[1] }));
+const TV = { width: 1920, height: 1080 };
 const stop = await serve(8090);
 const browser = await chromium.launch({ executablePath });
 const errors = [];
 
+// En un móvil todo cabe siempre: nada se sale de ancho, nada obliga a bajar y no hace falta reducirlo mucho.
+const fits = () => setInterval(() => {
+  const h1 = document.querySelector('h1'), root = document.documentElement, main = document.querySelector('main');
+  const fail = (why) => console.log('NO CABE ' + screen.width + 'x' + screen.height + ' «' + (h1 ? h1.textContent : '') + '» ' + why);
+  if (!main || !main.classList.contains('still') && main.classList.contains('in') && main.getAnimations({ subtree: true }).length) return;
+  if (root.scrollHeight > root.clientHeight + 1) fail('de alto: ' + root.scrollHeight);
+  if (root.scrollWidth > screen.width + 1) fail('de ancho: ' + root.scrollWidth);
+  if (main.style.zoom && main.style.zoom < 0.8) fail('sin reducirlo a ' + main.style.zoom);
+  [].forEach.call(document.querySelectorAll('#app *'), (el) => {
+    if (el.closest('svg') && el.tagName !== 'svg') return;
+    const r = el.getBoundingClientRect(), out = r.right > screen.width + 1 || r.left < -1 || r.bottom > innerHeight + 1 || r.top < -1;
+    const cut = el.clientWidth && (el.scrollWidth > el.clientWidth + 1 || (el.tagName === 'BUTTON' && el.scrollHeight > el.clientHeight + 1));
+    if (r.width && (out || cut)) fail((out ? 'fuera: ' : 'cortado: ') + el.tagName + '.' + el.className + ' ' + el.textContent.slice(0, 40));
+  });
+}, 150);
+
 async function open(url, size, init, arg) {
-  const ctx = await browser.newContext({ viewport: size, hasTouch: size === PHONE, isMobile: size === PHONE });
+  const mobile = size !== TV;
+  const ctx = await browser.newContext({ viewport: size, hasTouch: mobile, isMobile: mobile });
   const page = await ctx.newPage();
   page.setDefaultTimeout(20000);
   page.on('pageerror', (e) => errors.push(url + ' ' + e.message));
+  if (mobile) {
+    await page.addInitScript(fits);
+    page.on('console', (m) => { if (/^NO CABE/.test(m.text()) && errors.indexOf(m.text()) < 0) errors.push(m.text()); });
+  }
   if (init) await page.addInitScript(init, arg);
   await page.goto(url);
   return page;
@@ -49,23 +73,24 @@ const slow = (lag) => {
 const code = (s) => { const n = Number(s.slice(1)); return s[0] + String((n + 1) % 10000).padStart(4, '0'); };
 
 // La tele abre la sala y nadie escribe nada en ella: el primer móvil elige el juego.
-async function tvRoom(game, speed = fast, lag = 0) {
+async function room(game, speed = fast, lag = 0) {
   const tv = await open(HOME + 'tv', TV, speed);
   await tv.waitForSelector('.lobby .qr');
   const id = await tv.textContent('.scan p b:last-child');
   if (game === 'disimula') await snap(tv, 't0-tele');
   const enter = async (name, k) => {
-    const p = await open(HOME + '?j=' + id, PHONE, lag * k ? slow : null, lag * k);
+    const p = await open(HOME + '?j=' + id, k ? SIZES[k - 1] : PHONE, lag * k ? slow : null, lag * k);
     await p.fill('#name', name);
     await p.click('text=Entrar');
     await text(p, /Hola, |A qué jugamos/);
     return p;
   };
-  let host = await enter(NAMES[0], 1);
-  await text(host, '¿A qué jugamos?'); await text(tv, NAMES[0] + ' elige el juego');
-  const rest = [host], albert = await enter('Albert', 0);
-  await text(albert, 'Hola, ');
-  if (game === 'disimula') {
+  // Normalmente dirige Albert. En Disimula escanea antes Marta y le cede el mando.
+  const early = game === 'disimula' ? [await enter(NAMES[0], 1)] : [], albert = await enter('Albert', 0);
+  let host = early[0] || albert;
+  await text(host, '¿A qué jugamos?'); await text(tv, (early[0] ? NAMES[0] : 'Albert') + ' elige el juego');
+  if (early[0]) {
+    await text(albert, 'Hola, ');
     await snap(host, 't1-elegir'); await snap(tv, 't2-eligiendo');
     // Recargar la tele vuelve a la misma sala, y quien dirige puede ceder el mando.
     await tv.reload();
@@ -79,29 +104,7 @@ async function tvRoom(game, speed = fast, lag = 0) {
   }
   await host.click('[data-game=' + game + ']');
   await tv.waitForSelector('.lobby.' + game);
-  const phones = [albert].concat(rest, await Promise.all(NAMES.slice(1).map((name, i) => enter(name, i + 2))));
-  await tv.waitForFunction(() => document.querySelectorAll('#people li').length === 6);
-  await tv.waitForTimeout(400);
-  await snap(tv, game + '-0-sala');
-  return { id, host, tv, phones };
-}
-async function room(game, speed = fast, lag = 0) {
-  const host = await open(HOME, PHONE);
-  await host.fill('#name', 'Albert');
-  if (game === 'minoria') await snap(host, 'm0-portada');
-  await host.click('[data-game=' + game + ']');
-  await text(host, 'Abre esto en la tele');
-  const id = await host.textContent('.url b');
-  if (game === 'minoria') await snap(host, 'm1-url-tele');
-  const tv = await open(HOME + id, TV, speed);
-  await tv.waitForSelector('.lobby.' + game);
-  const phones = [host].concat(await Promise.all(NAMES.map(async (name, i) => {
-    const p = await open(HOME + '?j=' + id, PHONE, lag ? slow : null, lag * (i + 1));
-    await p.fill('#name', name);
-    await p.click('text=Entrar');
-    await text(p, 'Hola, ');
-    return p;
-  })));
+  const phones = [albert].concat(early, await Promise.all(NAMES.slice(early.length).map((name, i) => enter(name, i + 1 + early.length))));
   await tv.waitForFunction(() => document.querySelectorAll('#people li').length === 6);
   await tv.waitForTimeout(400);
   await snap(tv, game + '-0-sala');
@@ -131,6 +134,14 @@ const each = (list, fn) => Promise.all(list.map(fn));
 
 const PLAY = {
   async minoria() {
+    await each([PHONE].concat(SIZES), async (size) => {
+      const p = await open(HOME, size);
+      await text(p, 'Escanead el QR'); await p.waitForTimeout(600);
+      if (size === PHONE) await snap(p, 'm0-portada');
+      await p.fill('#code', '99999'); await p.click('text=Entrar');
+      assert.ok(await p.evaluate(() => document.querySelector('#code').validationMessage), 'acepta un código imposible');
+      await p.context().close();
+    });
     const { id, host, tv, phones } = await room('minoria');
     const lost = await open(HOME + code(id), TV);
     await text(lost, 'No encuentro la partida');
@@ -168,11 +179,11 @@ const PLAY = {
     await tv2.waitForFunction(() => document.querySelectorAll('#people li').length === 6);
     await text(tv, 'La partida sigue en otra pantalla');
     await tv2.context().close();
-    await text(host, 'La tele se ha desconectado');
+    await text(host, 'La tele no responde');
   },
 
   async disimula() {
-    const { id, host, tv, phones } = await tvRoom('disimula');
+    const { id, host, tv, phones } = await room('disimula');
     await begin(host, tv, 'disimula');
     for (let round = 1; round <= 4; round++) {
       await text(tv, 'Mirad el móvil');

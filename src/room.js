@@ -17,7 +17,7 @@ export const LOOKS = 64;
 export const RELAY = 8000;
 const idle = (g) => g.phase === 'lobby' || g.phase === 'end';
 
-// `owner` es el móvil que creó la sala, o el primero que entró si la abrió la tele, y no cambia;
+// `owner` es el primer móvil que entró y no cambia;
 // `hostId`, quien la dirige ahora. `blank`: aún no se ha elegido juego.
 export function newRoom(code, owner, game) {
   return {
