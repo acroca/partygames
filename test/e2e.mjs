@@ -1,5 +1,5 @@
-// Los cinco juegos a la vez, cada uno con su tele y sus móviles (Chromium), contra el broker local.
-// CHROME=/ruta/a/chrome npm run test:e2e [minoria disimula apuestas regata ingenio]
+// Los seis juegos a la vez, cada uno con su tele y sus móviles (Chromium), contra el broker local.
+// CHROME=/ruta/a/chrome npm run test:e2e [minoria disimula apuestas regata ingenio ojo]
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -320,6 +320,39 @@ const PLAY = {
       if (round < 4) { await text(tv, 'Así vais'); if (round === 1) await snap(tv, 'ingenio-4-asi-vais'); }
     }
     await tv.waitForSelector('.end'); await tv.waitForTimeout(700); await snap(tv, 'ingenio-8-final');
+  },
+
+  async ojo() {
+    const { host, tv, phones } = await room('ojo');
+    await begin(host, tv, 'ojo');
+    const SAY = ['250', '12', '1300000', '90', '7', '0'];
+    for (let round = 1; round <= 7; round++) {
+      await each(phones, (p) => p.waitForSelector('#text'));
+      if (round === 1) {
+        await snap(phones[1], 'mk-numero-pequeno');
+        // Solo entran cifras y los miles se separan solos.
+        await host.locator('#text').pressSequentially('1a2,3456'); assert.equal(await host.inputValue('#text'), '123.456');
+        await snap(host, 'mk-numero'); await host.fill('#text', '');
+      }
+      // En la primera, uno se queda a medias: vale lo que haya escrito.
+      await each(phones, async (p, i) => {
+        await p.fill('#text', SAY[i]);
+        if (i === 4 && round === 1) return;
+        if (i === 0) await p.press('#text', 'Enter'); else await p.click('text=Enviar');
+        await text(p, 'Hecho');
+      });
+      if (round === 1) { await tv.waitForFunction(() => /Falta Ñaki/.test(document.body.innerText)); await snap(tv, 'ojo-1-pregunta'); }
+      await tv.waitForSelector('.said'); assert.equal(await tv.locator('.said li').count(), 6);
+      if (round === 1) { await snap(tv, 'ojo-2-dicho'); await text(host, 'Mira la tele'); }
+      await tv.waitForSelector('.podium');
+      if (round === 1) { await tv.waitForTimeout(600); await snap(tv, 'ojo-3-respuesta'); }
+      const said = await each(phones, async (p) => { await text(p, /Clavado|Qué buen ojo|Casi|Otra vez será/); return p.textContent('h1'); });
+      assert.ok(said.some((t) => /Clavado|Qué buen ojo/.test(t)));
+      if (round === 1) { await snap(phones[said.findIndex((t) => /Clavado|Qué buen ojo/.test(t))], 'ml-acierto'); await snap(phones[said.findIndex((t) => /Otra vez/.test(t))], 'ml-fallo'); }
+      if (round === 3) { await text(tv, 'Así vais'); await snap(tv, 'ojo-4-asi-vais'); }
+      await tv.waitForFunction(() => !document.querySelector('.podium'));
+    }
+    await tv.waitForSelector('.end'); await tv.waitForTimeout(700); await snap(tv, 'ojo-5-final');
   },
 };
 

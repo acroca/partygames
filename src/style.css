@@ -4,7 +4,7 @@
 
 /* A es siempre coral y círculo; B, celeste y cuadrado. Igual en la tele que en el móvil.
    Sin grid, gap ni clamp: hay teles con Chromium 53. */
-:root { --ink: #20123A; --sun: #FFD23F; --a: #FF6B4A; --b: #55C1FF; --pale: #FFF6DC; --pink: #FF9CCB; --green: #7EDB8F; --violet: #B9A2FF; --u: 8px; }
+:root { --ink: #20123A; --sun: #FFD23F; --a: #FF6B4A; --b: #55C1FF; --pale: #FFF6DC; --pink: #FF9CCB; --green: #7EDB8F; --violet: #B9A2FF; --lime: #D3EE5A; --u: 8px; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body, #app { height: 100%; }
 body { font: 500 18px/1.4 Archivo, Arial, sans-serif; color: var(--ink); background: var(--sun); -webkit-text-size-adjust: 100%; }
@@ -20,6 +20,7 @@ button, input { font: inherit; color: inherit; }
 .apuestas, .green { background: var(--green); }
 .regata { background: var(--b); }
 .ingenio { background: var(--violet); }
+.ojo { background: var(--lime); }
 
 /* ---------- Tele ---------- */
 .tv, .tv body { overflow: hidden; cursor: none; }
@@ -183,6 +184,27 @@ button, input { font: inherit; color: inherit; }
 .cards .win { background: var(--sun); }
 .cards .lose { background: #3A2B57; color: #CFC4E4; }
 
+.said { padding: calc(var(--u) * 3) calc(var(--u) * 8); }
+.said .tag { font-size: 1.25em; } .said .xs .tag { font-size: 1em; }
+.stage.said .crowd { justify-content: center; }
+.stage.said .crowd.s li { width: calc(var(--u) * 18); } .stage.said .crowd.s .face { height: calc(var(--u) * 7.5); }
+.stage.said .crowd.xs li { width: calc(var(--u) * 14); } .stage.said .crowd.xs .face { height: calc(var(--u) * 4.4); }
+.answer { flex: 1; min-height: 0; display: flex; }
+.fact { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: calc(var(--u) * 3) calc(var(--u) * 6); animation: slam .4s cubic-bezier(.2, 1.3, .4, 1) backwards; }
+.fact h2 { flex: none; height: calc(var(--u) * 28); display: flex; align-items: center; }
+.fact p { font-size: calc(var(--u) * 6); font-weight: 700; line-height: 1.1; }
+.podium { flex: none; width: calc(var(--u) * 82); display: flex; flex-direction: column; background: var(--pale); }
+.near { flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; padding: 0 calc(var(--u) * 4); }
+.near.first { flex-grow: 1.4; background: var(--sun); }
+.near h3 { flex: none; width: calc(var(--u) * 20); font: 700 calc(var(--u) * 5)/1 Passion, Impact, sans-serif; }
+.near .crowd { flex: 1; margin-left: calc(var(--u) * 2); }
+.near .crowd.l li { width: calc(var(--u) * 25); font-size: calc(var(--u) * 3); }
+.near .crowd.l .face { height: calc(var(--u) * 11); }
+.near.n3 .crowd.l li { width: calc(var(--u) * 13); font-size: calc(var(--u) * 2.1); } .near.n3 .crowd.l .face { height: calc(var(--u) * 9); }
+.near .crowd.m li { width: calc(var(--u) * 10); font-size: calc(var(--u) * 2); } .near .crowd.m .face { height: calc(var(--u) * 6); }
+.near .crowd.s li { width: calc(var(--u) * 7.4); font-size: calc(var(--u) * 1.7); } .near .crowd.s .face { height: calc(var(--u) * 4); }
+.near .crowd.xs li { width: calc(var(--u) * 5.2); } .near .crowd.xs .face { height: calc(var(--u) * 4); } .near .crowd.xs b { display: none; }
+
 .counting .a { animation: lean 1s ease-in-out infinite alternate; }
 
 .intro h1 { position: absolute; left: calc(var(--u) * 5); top: calc(var(--u) * 3.5); width: calc(var(--u) * 38); font-size: calc(var(--u) * 9); }
@@ -253,15 +275,18 @@ button, input { font: inherit; color: inherit; }
 .phone .big { display: none; margin-top: 40px; }
 @media (min-width: 700px) { .phone .big { display: block; } }
 
-.phone .pick h1 { font-size: 44px; margin-bottom: 16px; }
-.phone .menu button { text-align: left; margin: 0 0 12px; padding: 9px 14px 10px; border-color: var(--ink); color: var(--ink); }
+.phone .pick { padding-top: 20px; }
+.phone .pick h1 { font-size: 40px; margin-bottom: 12px; }
+.phone .menu button { text-align: left; min-height: 0; margin: 0 0 8px; padding: 6px 12px 7px; border-color: var(--ink); color: var(--ink); }
 .phone .menu .minoria { background: var(--pale); }
 .phone .menu .disimula { background: var(--pink); }
 .phone .menu .apuestas { background: var(--green); }
 .phone .menu .regata { background: var(--b); }
 .phone .menu .ingenio { background: var(--violet); }
-.menu b { display: block; font: 700 32px/1 Passion, Impact, sans-serif; margin-bottom: 4px; }
-.menu span { display: block; font-size: 16px; font-weight: 500; line-height: 1.25; }
+.phone .menu .ojo { background: var(--lime); }
+.menu b { display: flex; align-items: baseline; justify-content: space-between; font: 700 28px/1 Passion, Impact, sans-serif; margin-bottom: 2px; }
+.menu small { font: 700 13px/1 Archivo, Arial, sans-serif; white-space: nowrap; margin-left: 8px; }
+.menu span { display: block; font-size: 15px; font-weight: 500; line-height: 1.2; }
 .phone .menu [aria-current] { box-shadow: inset 0 0 0 4px var(--ink); }
 
 .phone .roster { background: var(--pink); }
@@ -282,6 +307,10 @@ button, input { font: inherit; color: inherit; }
 .phone .write form { margin: 0; }
 .phone .write textarea { display: block; width: 100%; height: 76px; padding: 8px 12px; font: 700 22px/1.25 Archivo, Arial, sans-serif; color: inherit; background: #fff; border: 3px solid var(--ink); border-radius: 0; -webkit-appearance: none; appearance: none; resize: none; }
 .phone .write .go { margin-top: 10px; min-height: 56px; }
+.phone .guess { background: var(--lime); }
+.phone .guess input { height: 76px; font: 700 48px/1 Passion, Impact, sans-serif; text-align: center; }
+.phone .guess input::placeholder { font: 700 24px/1 Archivo, Arial, sans-serif; }
+.unit { margin-top: 6px; font-weight: 700; font-size: 20px; text-align: center; }
 
 .phone .oar { max-width: none; justify-content: center; align-items: center; text-align: center; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
 .oar h1 { font-size: 88px; }
@@ -303,9 +332,9 @@ button, input { font: inherit; color: inherit; }
   .phone main { padding-top: 16px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
   .phone button, .phone .btn { min-height: 48px; padding-top: 8px; padding-bottom: 8px; }
   .phone .go { margin-top: 16px; min-height: 56px; }
-  .phone .menu button { margin-bottom: 8px; }
-  .menu b { font-size: 26px; margin-bottom: 2px; }
-  .menu span { font-size: 15px; }
+  .phone .menu button { margin-bottom: 6px; padding: 4px 10px 5px; }
+  .menu b { font-size: 24px; margin-bottom: 1px; }
+  .menu span { font-size: 14px; }
   .steps li { font-size: 18px; margin-bottom: 8px; padding-top: 5px; }
   .phone h1 { font-size: 42px; }
   .phone main > .face { height: 60px; width: 60px; margin-bottom: 10px; }
@@ -318,8 +347,11 @@ button, input { font: inherit; color: inherit; }
   .ballot .shape { width: 30px; height: 30px; margin-bottom: 8px; }
 }
 @media (max-height: 500px) and (orientation: portrait) {
-  .phone .menu button { min-height: 0; margin-bottom: 6px; padding: 4px 10px 5px; }
-  .menu b { font-size: 22px; margin-bottom: 1px; }
+  .phone .pick { padding-top: 10px; }
+  .phone .pick h1 { font-size: 28px; margin-bottom: 6px; }
+  .phone .menu button { margin-bottom: 5px; padding: 3px 9px 4px; }
+  .menu b { font-size: 20px; margin-bottom: 0; }
+  .menu small { font-size: 12px; }
   .menu span { font-size: 13px; line-height: 1.15; }
 }
 @media (max-height: 560px) and (orientation: landscape) { .menu { display: flex; flex-wrap: wrap; justify-content: space-between; } .phone .menu button { width: 49%; } .phone .ballot { flex-direction: row; flex-wrap: wrap; } .ballot p { width: 100%; padding: 8px; } .phone .ballot button { height: calc(100% - 46px); } }

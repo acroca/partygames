@@ -3,7 +3,7 @@
 Juegos web en español para una tele y muchos móviles. Ver README.md para los juegos y los comandos.
 
 ## Principios
-- El móvil se mira lo mínimo: como mucho un toque por paso (Regata es un botón que no hace falta mirar; en Duelo de ingenio se escribe una respuesta por ronda). Todo lo demás pasa en la tele o en la sala.
+- El móvil se mira lo mínimo: como mucho un toque por paso (Regata es un botón que no hace falta mirar; en Duelo de ingenio y en A ojo se escribe una respuesta por ronda). Todo lo demás pasa en la tele o en la sala.
 - La opción A es siempre coral con círculo y la B celeste con cuadrado, en la tele y en el móvil.
 - Los móviles no muestran un resultado antes que la tele.
 - Todos los juegos son aptos desde 8 años: palabras y frases que un niño de esa edad lea y entienda deprisa, sin temas de adultos (alcohol, parejas, dinero, insultos…), sin retos peligrosos y con opciones de ganar contra una persona adulta.
@@ -19,7 +19,8 @@ Juegos web en español para una tele y muchos móviles. Ver README.md para los j
 - `src/games/<juego>.js`: reglas, sin DOM ni red. `<juego>.data.js`: contenido; cada elemento es un texto o una lista, sin repetidos.
 - `src/views/<juego>.js`: qué pintan la tele (`tv[paso]`) y el móvil (`phone`), y qué suena (`music`, `cue`). `face.js` dibuja los personajes.
 - `scripts/build.mjs`: un solo HTML, copiado como `404.html` para que `/partygames/12345` funcione en Pages, y como `tv.html` para `/partygames/tv`, donde la tele abre la sala sin escribir códigos.
-- En Duelo de ingenio el móvil manda lo que se va escribiendo (`draft`): si se acaba el tiempo, vale lo que haya. Las reglas lo guardan sin publicar nada.
+- En Duelo de ingenio y en A ojo el móvil manda lo que se va escribiendo (`draft`): si se acaba el tiempo, vale lo que haya. Las reglas lo guardan sin publicar nada.
+- Las preguntas de A ojo son datos reales: enteros, comprobados y que no caduquen. Si las fuentes no coinciden, la pregunta dice «más o menos».
 
 ## Añadir un juego
 1. Reglas en `src/games/`: `id, name, min, short, rule, start, act, acted, early, next, pub` (y `joined` si alguien puede entrar a media partida). `acted` solo es cierto durante el paso en el que se toca.

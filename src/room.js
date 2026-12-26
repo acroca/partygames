@@ -5,8 +5,9 @@ import disimula from './games/disimula.js';
 import apuestas from './games/apuestas.js';
 import regata from './games/regata.js';
 import ingenio from './games/ingenio.js';
+import ojo from './games/ojo.js';
 
-export const GAMES = { minoria, disimula, apuestas, regata, ingenio };
+export const GAMES = { minoria, disimula, apuestas, regata, ingenio, ojo };
 export const gameOf = (g) => GAMES[g.game];
 export { list };
 

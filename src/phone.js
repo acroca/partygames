@@ -1,6 +1,7 @@
 // Pantalla del móvil. Pinta lo que dice la tele y manda, como mucho, un toque por paso.
 import { connect, validRoom, uid } from './net.js';
 import { GAMES } from './room.js';
+import { digits } from './games/kit.js';
 import { VIEWS } from './views/index.js';
 import { dark, paper } from './views/kit.js';
 import { face } from './views/face.js';
@@ -56,7 +57,7 @@ export function startPhone(room) {
   function page(html) { shown = ''; paint(html); }
   const field = () => '<label for="name">Tu nombre</label><input id="name" maxlength="14" autocomplete="given-name" required value="' + esc(store.get('name') || '') + '">';
   const menu = (current) => '<div class="menu">' + Object.keys(GAMES).map((k) => '<button class="' + k + '" data-game="' + k + '"' + (k === current ? ' aria-current="true"' : '') + '><b>' +
-    esc(GAMES[k].name) + '</b><span>' + esc(GAMES[k].short) + ' Desde ' + GAMES[k].min + ' personas.</span></button>').join('') + '</div>';
+    esc(GAMES[k].name) + '<small>Desde ' + GAMES[k].min + ' personas</small></b><span>' + esc(GAMES[k].short) + '</span></button>').join('') + '</div>';
 
   function home() {
     page('<main class="paper"><h1>Party Games</h1><ol class="steps">' +
@@ -237,6 +238,9 @@ export function startPhone(room) {
   // Respuestas escritas: lo que hay a medias llega a la tele por si se acaba el tiempo.
   root.addEventListener('input', (e) => {
     if (e.target.id !== 'text' || !st) return;
+    // En las respuestas con número solo entran cifras, y se separan los miles según se escriben.
+    const size = Number(e.target.getAttribute('data-digits')), raw = e.target.value;
+    if (size) { const only = raw.replace(/\D/g, '').slice(0, size), text = only && digits(Number(only)); if (text !== raw) e.target.value = text; }
     draft = { n: st.n, text: e.target.value };
     if (!drafted) drafted = setTimeout(() => { drafted = null; if (st && draft.n === st.n && !pending()) send({ t: 'act', n: draft.n, draft: draft.text }); }, 600);
   });

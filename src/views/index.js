@@ -3,4 +3,5 @@ import disimula from './disimula.js';
 import apuestas from './apuestas.js';
 import regata from './regata.js';
 import ingenio from './ingenio.js';
-export const VIEWS = { minoria, disimula, apuestas, regata, ingenio };
+import ojo from './ojo.js';
+export const VIEWS = { minoria, disimula, apuestas, regata, ingenio, ojo };
