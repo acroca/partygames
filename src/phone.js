@@ -13,6 +13,8 @@ export function startPhone(room) {
   const conn = uid();
   // Lo último que ha tocado esta persona y cómo estaba el juego justo antes del resultado.
   let sent = null, before = null;
+  // Lo que está escribiendo y en qué paso, para no perderlo si se repinta la pantalla.
+  let draft = null, drafted = null;
 
   // Últimas medidas del reloj de la tele: [lo que tardó en ir y volver, diferencia con el nuestro].
   const clocks = [];
@@ -47,7 +49,7 @@ export function startPhone(room) {
     page.style.overflow = over() ? '' : 'hidden';
   }
   // Con el teclado abierto no se toca nada: la pantalla encoge un momento y vuelve.
-  addEventListener('resize', () => { const el = document.activeElement; if (!el || el.tagName !== 'INPUT') fit(); });
+  addEventListener('resize', () => { const el = document.activeElement; if (!el || !/^(INPUT|TEXTAREA)$/.test(el.tagName)) fit(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
 
   // ---------- Portada y entrada ----------
@@ -205,12 +207,14 @@ export function startPhone(room) {
     const html = screen() + (up || !st ? '' : '<p class="off">Reconectando…</p>');
     if (html === shown) return;
     // Solo se anima al cambiar de pantalla, no cuando cambia un número.
-    const same = title(html) === title(shown);
+    const same = title(html) === title(shown), typing = document.activeElement && document.activeElement.id === 'text';
     paint(html);
+    const box = $('#text');
+    if (box && draft && draft.n === st.n) { box.value = draft.text; if (typing) box.focus(); }
     root.firstChild.classList.add(same ? 'still' : 'in');
     shown = html;
     // Un toque de atención cuando hay que hacer algo (iPhone no lo permite desde la web).
-    const call = /class="(ballot|roster)"/.test(html) ? st.n + st.step : '';
+    const call = /class="(ballot|roster|[a-z ]*write)/.test(html) ? st.n + st.step : '';
     if (call && call !== buzzed && navigator.vibrate) navigator.vibrate(80);
     if (call) buzzed = call;
   }
@@ -229,6 +233,24 @@ export function startPhone(room) {
     send({ t: 'act', n: st.n, at: tvTime() });
     el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit');
   });
+
+  // Respuestas escritas: lo que hay a medias llega a la tele por si se acaba el tiempo.
+  root.addEventListener('input', (e) => {
+    if (e.target.id !== 'text' || !st) return;
+    draft = { n: st.n, text: e.target.value };
+    if (!drafted) drafted = setTimeout(() => { drafted = null; if (st && draft.n === st.n && !pending()) send({ t: 'act', n: draft.n, draft: draft.text }); }, 600);
+  });
+  function answer() {
+    const text = $('#text').value.trim();
+    if (!text) { $('#text').focus(); return; }
+    sent = { n: st.n, step: st.step, d: { text } };
+    $('#text').blur();
+    sync(); render();
+  }
+  root.addEventListener('submit', (e) => { if (e.target.id === 'answer') { e.preventDefault(); answer(); } });
+  root.addEventListener('keydown', (e) => { if (e.target.id === 'text' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); answer(); } });
+  // Al cerrar el teclado, el iPhone puede dejar la página desplazada.
+  root.addEventListener('focusout', () => setTimeout(() => scrollTo(0, 0), 50));
 
   root.addEventListener('click', (e) => {
     if (!net) return;

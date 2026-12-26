@@ -20,6 +20,7 @@ Cada persona recibe un personaje distinto, que puede cambiar en la sala. Quien d
 | Disimula | 4 | Todos actúan a la vez una escena secreta, menos los impostores, que no la conocen. |
 | Hagan apuestas | 4 | Dos personas se baten en un duelo real y los demás apuestan. |
 | Regata | 4 | Por equipos: la barca avanza si todos tocan a la vez. Gana quien llega primero dos veces. |
+| Duelo de ingenio | 3 | Cada persona completa una frase en el móvil. La tele enfrenta las respuestas y se vota la más graciosa. |
 
 ## Desarrollo
 
@@ -27,7 +28,7 @@ Cada persona recibe un personaje distinto, que puede cambiar en la sala. Quien d
 npm install
 npm run dev        # http://localhost:8080/partygames/ con broker local
 npm test           # reglas
-npm run test:e2e   # los cuatro juegos con una tele y 6 móviles cada uno; capturas en test/shots
+npm run test:e2e   # los cinco juegos con una tele y 6 móviles cada uno; capturas en test/shots
 npm run build      # dist/
 node scripts/videos.mjs carpeta   # exporta los vídeos explicativos a MP4 (necesita ffmpeg)
 ```

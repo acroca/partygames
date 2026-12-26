@@ -1,5 +1,5 @@
-// Los cuatro juegos a la vez, cada uno con su tele y sus móviles (Chromium), contra el broker local.
-// CHROME=/ruta/a/chrome npm run test:e2e [minoria disimula apuestas regata]
+// Los cinco juegos a la vez, cada uno con su tele y sus móviles (Chromium), contra el broker local.
+// CHROME=/ruta/a/chrome npm run test:e2e [minoria disimula apuestas regata ingenio]
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -280,6 +280,43 @@ const PLAY = {
     await tv.waitForFunction(() => /¡Gana el equipo/.test(document.body.innerText), null, { timeout: 40000 });
     await snap(tv, 'regata-3-meta'); await text(host, '¡Carrera ganada!');
     await text(tv, 'Carrera 2.'); await snap(tv, 'regata-4-revancha');
+  },
+
+  async ingenio() {
+    const { host, tv, phones } = await room('ingenio');
+    await begin(host, tv, 'ingenio');
+    const SAY = ['Un pulpo', 'Mi hermana en pijama y con patines', 'Electroencefalografistas submarinos a pie', 'Una ñu', '¿Yo qué sé? <b>Nada</b> & punto', 'Una croqueta gigante que canta ópera :)'];
+    for (let round = 1; round <= 4; round++) {
+      await each(phones, (p) => p.waitForSelector('#text'));
+      if (round === 1) { await snap(phones[1], 'mi-escribir-pequeno'); await snap(host, 'mi-escribir'); }
+      // Uno se queda a medias y otro pide ayuda a la tele; lo escrito aguanta aunque se repinte la pantalla.
+      await each(phones, async (p, i) => {
+        if (i === 5 && round === 1) { await p.click('text=Que conteste la tele'); return; }
+        await p.fill('#text', SAY[i]);
+        if (i === 4 && round === 1) return;
+        if (i === 0) await p.press('#text', 'Enter'); else await p.click('text=Enviar');
+        await text(p, 'Hecho');
+      });
+      if (round === 1) { await tv.waitForFunction(() => /Falta Ñaki/.test(document.body.innerText)); await snap(tv, 'ingenio-1-escribid'); assert.equal(await phones[4].inputValue('#text'), SAY[4]); }
+      if (round === 4) await snap(tv, 'ingenio-5-ultima');
+      for (let duel = 1; duel <= (round < 4 ? 3 : 1); duel++) {
+        await tv.waitForSelector('.band.hot');
+        const seen = await tv.textContent('main');
+        if (round === 1 && duel === 1) await snap(tv, 'ingenio-2-votad');
+        if (round === 4) { await each(phones, (p) => p.waitForSelector('.choices')); await tv.waitForTimeout(500); await snap(tv, 'ingenio-6-todos'); await snap(host, 'mj-todos'); await snap(phones[1], 'mj-todos-pequeno'); assert.equal(await host.locator('.choices button').count(), 5); }
+        const roles = await each(phones, async (p) => { await p.waitForFunction(() => /Es tu duelo/.test(document.body.innerText) || document.querySelector('.ballot, .choices')); return (await p.locator('.ballot, .choices').count()) > 0; });
+        assert.equal(roles.filter((x) => x).length, round < 4 ? 4 : 6);
+        if (round === 1 && duel === 1) await snap(phones[roles.indexOf(true)], 'mj-votar');
+        await each(phones.filter((_, i) => roles[i]), (p, i) => p.locator('.ballot button, .choices button').nth(round < 4 ? (i ? 1 : 0) : 0).click());
+        await tv.waitForFunction(() => document.querySelector('.by'));
+        assert.ok(seen && !/undefined|null/.test(await tv.textContent('main')));
+        await tv.waitForTimeout(600); if (round === 1 && duel < 3) await snap(tv, 'ingenio-3-resultado-' + duel); if (round === 4) await snap(tv, 'ingenio-7-resultado');
+        if (round === 1 && duel === 1) await text(phones[roles.indexOf(false)], /Has ganado|Otra vez será/);
+        await tv.waitForFunction(() => !document.querySelector('.by'));
+      }
+      if (round < 4) { await text(tv, 'Así vais'); if (round === 1) await snap(tv, 'ingenio-4-asi-vais'); }
+    }
+    await tv.waitForSelector('.end'); await tv.waitForTimeout(700); await snap(tv, 'ingenio-8-final');
   },
 };
 

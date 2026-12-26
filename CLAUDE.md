@@ -3,7 +3,7 @@
 Juegos web en español para una tele y muchos móviles. Ver README.md para los juegos y los comandos.
 
 ## Principios
-- El móvil se mira lo mínimo: como mucho un toque por paso (Regata es un botón que no hace falta mirar). Todo lo demás pasa en la tele o en la sala.
+- El móvil se mira lo mínimo: como mucho un toque por paso (Regata es un botón que no hace falta mirar; en Duelo de ingenio se escribe una respuesta por ronda). Todo lo demás pasa en la tele o en la sala.
 - La opción A es siempre coral con círculo y la B celeste con cuadrado, en la tele y en el móvil.
 - Los móviles no muestran un resultado antes que la tele.
 - En el móvil todo cabe en una pantalla, sin scroll: `fit` en `src/phone.js` reduce lo que no quepa y la prueba e2e lo comprueba en seis tamaños.
@@ -17,10 +17,11 @@ Juegos web en español para una tele y muchos móviles. Ver README.md para los j
 - `src/games/<juego>.js`: reglas, sin DOM ni red. `<juego>.data.js`: contenido.
 - `src/views/<juego>.js`: qué pintan la tele (`tv[paso]`) y el móvil (`phone`), y qué suena (`music`, `cue`). `face.js` dibuja los personajes.
 - `scripts/build.mjs`: un solo HTML, copiado como `404.html` para que `/partygames/12345` funcione en Pages, y como `tv.html` para `/partygames/tv`, donde la tele abre la sala sin escribir códigos.
+- En Duelo de ingenio el móvil manda lo que se va escribiendo (`draft`): si se acaba el tiempo, vale lo que haya. Las reglas lo guardan sin publicar nada.
 
 ## Añadir un juego
 1. Reglas en `src/games/`: `id, name, min, short, rule, start, act, acted, early, next, pub` (y `joined` si alguien puede entrar a media partida). `acted` solo es cierto durante el paso en el que se toca.
-2. Vistas en `src/views/`: `tv`, `phone`, `music`, `cue` y, si hacen falta, `voted` (`[votos, total, quién falta]`) y `live` (se llama 10 veces por segundo y puede devolver un efecto de sonido).
+2. Vistas en `src/views/`: `tv`, `phone`, `music`, `cue` y, si hacen falta, `voted` (`[votos, total, quién falta]` y, si no es votar, el participio: `'contestado'`) y `live` (se llama 10 veces por segundo y puede devolver un efecto de sonido).
 3. Vídeo explicativo en `src/views/films.js`: 30 segundos de personajes jugando, con frases cortas y cómo se puntúa. Si cambian las reglas o los puntos, se cambia también aquí. `film.js` es el motor: cada fotograma depende solo del segundo.
 4. Registrarlo en `src/room.js` y `src/views/index.js`, y darle color en `style.css`.
 5. Tests en `test/games.test.mjs` y una partida en `test/e2e.mjs`.
