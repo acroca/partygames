@@ -38,3 +38,6 @@ export function finish(g, winners, why) {
   winners.forEach((id) => award(g, id, 3));
   g.phase = 'end'; g.step = 'end'; g.winners = winners; g.why = why;
 }
+
+// Como se escribe en español: 8849, pero 10.000.
+export const digits = (n) => (n < 10000 ? String(n) : String(n).replace(/\B(?=(\d{3})+$)/g, '.'));

@@ -211,6 +211,38 @@ const FILMS = {
     f.add('crown', crown, { x: 800, y: 384, s: 0.01, o: 0 });
     f.show(26.2, 'crown'); f.arms(26.2, 'nuria', 155); f.cue(26.2, 'good'); f.confetti(26.2);
   },
+
+  ojo(f) {
+    const row = ['lola', 'paco', 'nuria', 'teo', 'carmen'], SAYS = { lola: '3', paco: '25', nuria: '8', teo: '100', carmen: '12' }, x = (i) => 180 + i * 310;
+    floor(f);
+    f.tv({ ask: word(0, -66, 62, '¿Cuántos huesos hay') + word(0, 10, 62, 'en el cuello de') + word(0, 86, 62, 'una jirafa?'),
+      drum: box(-322, -154, 644, 308, INK) + word(0, -50, 84, 'Y la respuesta', PALE) + word(0, 32, 84, 'es…', PALE),
+      seven: box(-322, -154, 644, 308, SUN) + word(0, 10, 200, '7') + word(0, 74, 60, 'huesos') });
+    row.forEach((id, i) => {
+      f.person(id, LOOK[id], NAME[id], { x: x(i), y: 460 });
+      // El móvil, en grande, con el número que escribe cada uno.
+      f.add(id + '-g', box(-88, -122, 176, 244, INK, 'rx="24" stroke="' + PALE + '" stroke-width="6"') + box(-72, -100, 144, 200, '#D3EE5A') + word(0, -48, 30, '¿Cuántos?') + box(-60, -22, 120, 92, '#fff', 'stroke="' + INK + '" stroke-width="5"') + part(id + '-t', word(0, 48, 72, SAYS[id])), { x: x(i), y: 262, s: 0.01, o: 0 });
+      f.at(id + '-t', { o: 0 });
+    });
+
+    f.say(0, 'La tele pregunta por <b>un número</b> que casi nadie sabe.');
+    f.screen(0.5, 'ask'); f.cue(0.5, 'open');
+    row.forEach((id, i) => f.wave(1.4 + i * 0.15, 3.6, id, 'r', 7, 1.2)); f.bubble(2, 4.4, 1400, 370, '¡Ni idea!'); f.cue(2, 'pop');
+    f.say(4.8, 'Escribe en el móvil <b>el que te parezca</b>. No hace falta acertar.');
+    f.cue(4.8, 'vote'); f.to(4.8, 'tv', { o: 0 }, 0.2);
+    row.forEach((id, i) => { f.show(5.2 + i * 0.1, id + '-g'); const t = 6.8 + [0.6, 1.5, 0, 2.1, 2.7][i]; f.to(t, id + '-t', { o: 1 }, 0.1); f.hop(t + 0.1, id, 25); f.cue(t, 'pop'); });
+    row.forEach((id) => f.hide(11.2, id + '-g'));
+    f.say(11.6, 'La tele enseña lo que ha dicho <b>todo el mundo</b>…');
+    f.to(11.5, 'tv', { o: 1 }, 0.2); f.screen(11.8, 'drum'); f.cue(12.6, 'roll');
+    row.forEach((id, i) => f.bubble(12 + i * 0.15, 15.8, x(i), 372, SAYS[id]));
+    f.say(15.8, '…y la respuesta. Gana <b>quien más se acerque</b>.');
+    f.screen(15.9, 'seven'); f.cue(15.9, 'good'); f.cheer(16.1, 'nuria'); f.arms(18.6, 'nuria', 30);
+    f.say(19.2, 'Son <b>2 puntos</b> para quien más se acerca y <b>1</b> para el siguiente. Clavarlo da <b>1 más</b>.');
+    f.throw(19.6, [x(2), 440], [x(2), 345], coin('+2'), 24.2); f.cue(19.6, 'pop'); f.throw(20.8, [x(0), 440], [x(0), 345], coin('+1'), 24.2); f.cue(20.8, 'pop'); f.hop(20.9, 'lola');
+    f.say(24.6, 'Son <b>7 preguntas</b>, y la última vale el doble. Ganar la partida da <b>3 puntos más</b>.');
+    f.add('crown', crown, { x: x(2), y: 384, s: 0.01, o: 0 });
+    f.show(26.2, 'crown'); f.arms(26.2, 'nuria', 155); f.cue(26.2, 'good'); f.confetti(26.2);
+  },
 };
 
 const made = {};

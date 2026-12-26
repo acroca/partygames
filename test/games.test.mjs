@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../src/room.js';
-import { pick } from '../src/games/kit.js';
+import { pick, digits } from '../src/games/kit.js';
 import { QUESTIONS } from '../src/games/minoria.data.js';
 import { SCENES } from '../src/games/disimula.data.js';
 import { DUELS } from '../src/games/apuestas.data.js';
@@ -11,6 +11,8 @@ import * as A from '../src/games/apuestas.js';
 import * as B from '../src/games/regata.js';
 import * as I from '../src/games/ingenio.js';
 import { PROMPTS, SPARES } from '../src/games/ingenio.data.js';
+import * as O from '../src/games/ojo.js';
+import { FACTS } from '../src/games/ojo.data.js';
 import { movie } from '../src/views/films.js';
 import { EFFECTS } from '../src/sound.js';
 
@@ -286,6 +288,55 @@ test('ingenio: huecos bien escritos y comodines que caben', () => {
   SPARES.forEach((t) => assert.equal(I.clean(t), t));
 });
 
+test('a ojo: 2 puntos a quien más se acerca, 1 a la segunda distancia, y los empates puntúan igual', () => {
+  const s = setup('ojo', 6), r = s.g.r, n = r.q.n = 100;
+  const say = (v) => Object.keys(v).forEach((id) => assert.equal(s.act(id, { text: String(v[id]) }), true));
+  say({ p0: n + 5, p1: n - 5, p2: n + 9, p3: 5000, p4: 0 });
+  assert.equal(s.act('p0', { text: '100' }), false, 'solo vale la primera respuesta');
+  assert.equal(R.tick(s.g, s.now + 1, rnd), false, 'falta una persona');
+  s.to('said'); s.to('reveal');
+  assert.deepEqual(r.result, { first: ['p1', 'p0'], second: ['p2'], exact: false, pts: { p0: 2, p1: 2, p2: 1 } });
+  s.to('ask'); r.q.n = 100;
+  say({ p0: 100, p1: 101, p2: 102, p3: 103, p4: 104, p5: 105 });
+  assert.equal(R.tick(s.g, s.now + 1, rnd), true, 'se cierra cuando contestan todos');
+  s.to('reveal');
+  assert.deepEqual(r.result.pts, { p0: 3, p1: 1 }, 'clavarlo da uno más');
+  s.to('ask'); s.to('said'); s.to('reveal');
+  assert.deepEqual(r.result.pts, {}, 'sin respuestas nadie puntúa');
+  s.to('score'); s.to('ask');
+  for (let i = 4; i < 6; i++) { s.to('said'); s.to('reveal'); s.to('ask'); }
+  s.to('said'); s.to('reveal'); s.to('score'); s.to('ask');
+  assert.equal(O.last(s.g), true); r.q.n = 100;
+  say({ p4: 100, p5: 90 }); s.to('said'); s.to('reveal');
+  assert.deepEqual(r.result.pts, { p4: 6, p5: 2 }, 'la última vale el doble');
+  s.to('end');
+  assert.deepEqual(s.g.winners, ['p4']);
+});
+
+test('a ojo: vale lo escrito a medias, solo números, y la respuesta no sale antes que en la tele', () => {
+  const s = setup('ojo', 4), r = s.g.r;
+  r.q.n = 7654321;
+  assert.equal(s.act('p0', { text: 'ni idea' }), false);
+  assert.equal(s.act('p0', { text: '12.500' }), true);
+  assert.equal(s.act('p1', { draft: '34' }), false);
+  s.act('p2', { draft: '3' }); s.act('p2', { draft: '' });
+  const hidden = () => { const x = JSON.stringify(R.publicState(s.g).x); return !/7654321|12500|34/.test(x); };
+  assert.ok(hidden()); s.to('said'); assert.ok(hidden());
+  assert.deepEqual(r.says, { p0: 12500, p1: 34 });
+  s.to('reveal'); assert.equal(R.publicState(s.g).x.n, 7654321);
+  assert.deepEqual([O.parse('0'), O.parse('007'), O.parse(''), O.parse(null), O.parse('123456789')], [0, 7, null, null, 1234567]);
+  assert.deepEqual([0, 8849, 10000, 384400, 1300000].map(digits), ['0', '8849', '10.000', '384.400', '1.300.000']);
+  // Quien llega a media pregunta puede contestarla.
+  s.to('ask'); R.join(s.g, 'tarde', 'Tarde'); assert.equal(s.act('tarde', { text: '5' }), true);
+});
+
+test('a ojo: preguntas con respuesta entera que se puede escribir', () => {
+  FACTS.forEach(([q, n, unit]) => {
+    assert.ok(Number.isInteger(n) && n > 1 && String(n).length <= O.DIGITS, q);
+    assert.ok(/^(¿|[A-Z].*¿).*\?$/.test(q) && unit && unit.length <= 22, q);
+  });
+});
+
 test('sala: nombres repetidos, salidas, bloqueos y mínimos', () => {
   const g = R.newRoom('10001', 'x', 'minoria');
   assert.equal(R.join(g, 'x', ' Ana ').name, 'Ana');
@@ -424,6 +475,7 @@ test('contenido: hay de sobra, sin repetidos, se lee desde el sofá y es apto de
     apuestas: [DUELS, DUELS.map((d) => d[0]), A.rounds(10), 58],
     // Con 12 personas: dos rondas de seis duelos y dos grupos en la última.
     ingenio: [PROMPTS, PROMPTS, 14, 75],
+    ojo: [FACTS, FACTS.map((f) => f[0]), O.ROUNDS, 76],
     comodines: [SPARES, SPARES, 2, I.MAX],
   };
   const adult = /\b(vino|cerveza|copas?|alcohol|borrach\w*|resaca|fum\w*|tabaco|cigarr\w*|ex|novi[oa]s?|bes[oa]\w*|sex\w*|desnud\w*|boda|divorcio|hipoteca|funeral|misa|muert\w*|matar|pistola|sangre|lotería|gasolina|tatuaje|idiota|tont[oa]s? del|culo|mierda)\b/i;
