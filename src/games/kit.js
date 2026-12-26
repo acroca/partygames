@@ -4,14 +4,17 @@ export const isOn = (g, id) => !!g.players[id] && g.players[id].online;
 
 export function go(g, step, now, ms) { g.step = step; g.deadline = now + ms; g.span = ms; }
 
-// Elige sin repetir hasta agotar la lista; la memoria dura toda la sala, no solo una partida.
+// Elige sin repetir hasta agotar la lista. Recuerda los textos, no su posición, para poder ampliar las listas;
+// la tele guarda esa memoria de una sala a otra (ver `used` en tv.js).
 export function pick(g, key, items, rnd) {
-  let used = g.used[key] || [];
-  if (used.length >= items.length) used = [];
-  const free = items.map((_, i) => i).filter((i) => used.indexOf(i) < 0);
-  const i = free[Math.floor(rnd() * free.length)];
-  g.used[key] = used.concat(i);
-  return items[i];
+  const all = items.map(String);
+  let used = (g.used[key] || []).filter((x) => all.indexOf(x) >= 0);
+  // Cuando ya ha salido todo, vuelve a la rueda la mitad que hace más que salió.
+  if (used.length >= all.length) used = used.slice(Math.ceil(used.length / 2));
+  const free = items.filter((_, i) => used.indexOf(all[i]) < 0);
+  const item = free[Math.floor(rnd() * free.length)];
+  g.used[key] = used.concat(String(item));
+  return item;
 }
 
 export function shuffle(arr, rnd) {

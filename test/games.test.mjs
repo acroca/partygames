@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../src/room.js';
+import { pick } from '../src/games/kit.js';
+import { QUESTIONS } from '../src/games/minoria.data.js';
+import { SCENES } from '../src/games/disimula.data.js';
+import { DUELS } from '../src/games/apuestas.data.js';
 import * as M from '../src/games/minoria.js';
 import * as D from '../src/games/disimula.js';
 import * as A from '../src/games/apuestas.js';
@@ -344,4 +348,29 @@ test('vídeos: duran lo que la explicación, da tiempo a leerlos y sus sonidos e
     // Fuera del confeti, todo ha terminado de moverse antes de que empiece la partida.
     for (const k in parts) if (!/^c\d+$/.test(k)) parts[k].keys.forEach((m) => assert.ok(m[0] + m[1] <= end, id + ': ' + k));
   }
+});
+
+test('contenido: hay de sobra, sin repetidos, se lee desde el sofá y es apto desde 8 años', () => {
+  // [elementos, textos, cuántos gasta como mucho una partida normal, largo máximo]
+  const sets = {
+    minoria: [QUESTIONS, QUESTIONS.reduce((all, q) => all.concat(q), []), 7, 27],
+    disimula: [SCENES, SCENES, D.ROUNDS, 48],
+    apuestas: [DUELS, DUELS.map((d) => d[0]), A.rounds(10), 58],
+  };
+  const adult = /\b(vino|cerveza|copas?|alcohol|borrach\w*|resaca|fum\w*|tabaco|cigarr\w*|ex|novi[oa]s?|bes[oa]\w*|sex\w*|desnud\w*|boda|divorcio|hipoteca|funeral|misa|muert\w*|matar|pistola|sangre|lotería|gasolina|tatuaje|idiota|tont[oa]s? del|culo|mierda)\b/i;
+  for (const id in sets) {
+    const [items, texts, perGame, max] = sets[id];
+    assert.ok(items.length >= perGame * 25, id + ': solo hay ' + items.length);
+    assert.equal(new Set(texts.map((t) => t.toLowerCase())).size, texts.length, id + ' repite');
+    texts.forEach((t) => { assert.ok(t.length <= max, t); assert.ok(!adult.test(t), t); });
+  }
+});
+
+test('contenido: no se repite hasta agotarlo, y lo último en salir tarda en volver', () => {
+  const g = { used: { x: [0, 1, 'ya no existe'] } }, items = Array.from({ length: 20 }, (_, i) => ['a' + i, i]);
+  const first = items.map(() => pick(g, 'x', items, Math.random)[0]);
+  assert.equal(new Set(first).size, 20);
+  const next = Array.from({ length: 10 }, () => pick(g, 'x', items, Math.random)[0]);
+  assert.deepEqual(next.slice().sort(), first.slice(0, 10).sort());
+  assert.equal(pick({ used: {} }, 'x', ['solo'], Math.random), 'solo');
 });

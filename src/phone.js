@@ -187,7 +187,7 @@ export function startPhone(room) {
     if (st.phase === 'play') {
       if (boss && options) return dark('Opciones', '', button('pause', st.paused ? 'Seguir jugando' : 'Pausar', 'go') + mute + button('abort', 'Dejar esta partida') + button('options', 'Volver', 'quiet'));
       const more = boss ? button('options', 'Opciones', 'quiet corner') : '';
-      const add = (html) => (/^<main class="(dark|paper)/.test(html) ? html.replace(/^<main class="/, '$&boss ').replace(/<\/main>$/, more + '</main>') : html);
+      const add = (html) => (boss && /^<main class="(dark|paper)/.test(html) ? html.replace(/^<main class="/, '$&boss ').replace(/<\/main>$/, more + '</main>') : html);
       if (st.paused) return add(own(dark('En pausa', boss ? '' : 'Enseguida seguimos.', boss ? button('pause', 'Seguir jugando', 'go') : relay)));
       if (p[4] || pending()) return add(own(dark('Hecho', 'Mira la tele.')));
       return add(own(VIEWS[st.game].phone({ st, id: me.id, before, mine: sent && sent.n === st.n ? sent.d : null, name: (id) => (st.players.filter((q) => q[0] === id)[0] || [])[1] || '' })));

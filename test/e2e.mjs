@@ -26,6 +26,7 @@ const fits = () => setInterval(() => {
   if (!main || !main.classList.contains('still') && main.classList.contains('in') && main.getAnimations({ subtree: true }).length) return;
   if (root.scrollHeight > root.clientHeight + 1) fail('de alto: ' + root.scrollHeight);
   if (root.scrollWidth > screen.width + 1) fail('de ancho: ' + root.scrollWidth);
+  if (/dark|paper/.test(main.className) && !main.querySelector('.corner') && main.firstChild.getBoundingClientRect().top > (innerHeight - main.lastChild.getBoundingClientRect().bottom) + 60) fail('descentrado');
   if (main.style.zoom && main.style.zoom < 0.8) fail('sin reducirlo a ' + main.style.zoom);
   [].forEach.call(document.querySelectorAll('#app *'), (el) => {
     if (el.closest('svg') && el.tagName !== 'svg') return;
@@ -218,6 +219,8 @@ const PLAY = {
     await text(tv, '¡Hasta la próxima!'); await tv.keyboard.press('Enter');
     await tv.waitForSelector('.lobby .qr');
     assert.notEqual(await tv.textContent('.scan p b:last-child'), id);
+    // La sala nueva recuerda las cuatro escenas que ya han salido.
+    assert.equal(await tv.evaluate(() => { const get = (k) => JSON.parse(localStorage.getItem('partygames2:' + k)); return get('tv:' + get('tv')).used.disimula.length; }), 4);
   },
 
   async apuestas() {
