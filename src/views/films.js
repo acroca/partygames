@@ -171,6 +171,46 @@ const FILMS = {
     f.to(23, 'cw', { o: 1 }, 0.1); f.cue(23, 'good'); f.confetti(23); [0, 0.45, 0.9].forEach((d) => teams[0][1].forEach((id, i) => f.hop(23.1 + d + i * 0.07, id, 22)));
     f.say(23, 'Gana el equipo que llegue primero <b>dos veces</b>: <b>3 puntos</b> por persona.');
   },
+
+  ingenio(f) {
+    const row = ['lola', 'paco', 'nuria', 'teo', 'carmen'], at = {};
+    row.forEach((id, i) => { at[id] = { x: 180 + i * 310, y: 460 }; });
+    const ask = (y) => box(-322, -154, 644, 84, PALE) + word(0, y, 42, 'Debajo de mi cama vive…');
+    const answers = box(-322, -70, 322, 224, A) + box(0, -70, 322, 224, B) + word(-161, 62, 60, 'Un calcetín') + word(161, 62, 60, 'Un pulpo');
+    const card = (x, y, text) => box(x - 150, y - 38, 300, 76, PALE, 'stroke="' + INK + '" stroke-width="5"') + word(x, y + 14, 38, text);
+    floor(f);
+    f.tv({ hush: word(0, -10, 84, 'Escribid algo') + word(0, 74, 84, 'gracioso'), duel: ask(-98) + answers,
+      win: ask(-98) + box(-322, -70, 322, 224, '#3A2B57') + word(-161, 50, 120, '1', '#CFC4E4') + word(-161, 116, 44, 'Un calcetín', '#CFC4E4') + box(0, -70, 322, 224, B) + word(161, 50, 120, '2') + word(161, 116, 44, 'Un pulpo'),
+      all: box(-322, -154, 644, 308, '#B9A2FF') + word(0, -92, 52, 'Todos contra todos') + card(-160, -20, 'Un yogur') + card(160, -20, 'Tres patos') + card(-160, 80, 'El wifi') + card(160, 80, 'Un moco') });
+    crew(f, at);
+    // Los móviles, en grande: la frase a medias y lo que escribe cada uno.
+    const big = (id, x, text) => {
+      f.add(id + '-g', box(-128, -122, 256, 244, INK, 'rx="24" stroke="' + PALE + '" stroke-width="6"') + box(-112, -100, 224, 200, '#B9A2FF') + word(0, -58, 36, 'Debajo de mi') + word(0, -20, 36, 'cama vive…') + box(-98, 6, 196, 74, '#fff', 'stroke="' + INK + '" stroke-width="5"') + part(id + '-t', word(0, 55, 36, text)), { x, y: 262, s: 0.01, o: 0 });
+      f.at(id + '-t', { o: 0 });
+    };
+    big('lola', 180, 'Un calcetín'); big('carmen', 1420, 'Un pulpo');
+
+    f.say(0, 'En el móvil te sale <b>una frase a medias</b>. A otra persona le toca <b>la misma</b>.');
+    f.screen(0.5, 'hush'); f.cue(0.5, 'open');
+    f.show(1.2, 'lola-g'); f.cue(1.2, 'pop'); f.show(1.7, 'carmen-g'); f.cue(1.7, 'pop');
+    f.say(5, 'Complétala con <b>lo más gracioso</b> que se te ocurra. ¡Y que no te la vean!');
+    f.wave(5.2, 7, 'lola', 'r', 5, 2); f.to(6.6, 'lola-t', { o: 1 }, 0.1); f.cue(6.6, 'pop'); f.hop(6.7, 'lola', 25);
+    f.wave(5.6, 8, 'carmen', 'r', 5, 2); f.to(7.8, 'carmen-t', { o: 1 }, 0.1); f.cue(7.8, 'pop'); f.hop(7.9, 'carmen', 25);
+    f.hide(9.8, 'lola-g'); f.hide(9.8, 'carmen-g');
+    f.say(10, 'La tele <b>enfrenta las dos respuestas</b>, sin decir de quién son.');
+    f.screen(10.2, 'duel'); f.cue(10.2, 'go');
+    ['paco', 'nuria', 'teo'].forEach((id, i) => { f.wave(11 + i * 0.2, 13.6, id, 'r', 8, 2.5); f.hop(11.2 + i * 0.3, id, 30); }); f.bubble(11.2, 13.8, 490, 370, '¡Ja, ja, ja!'); f.cue(11.2, 'pop');
+    f.say(14.4, 'Los demás <b>votáis en el móvil</b> la que más gracia os haga.');
+    f.cue(14.4, 'vote');
+    ['paco', 'nuria', 'teo'].forEach((id, i) => { f.show(14.6, id + '-m'); f.to(14.6, id + '-ad', { r: -65 }); vote(f, 16 + i * 0.5, id); f.hide(18.4, id + '-m'); f.to(18.4, id + '-ad', { r: -30 }); });
+    f.screen(19, 'win'); f.cue(19, 'good'); f.cheer(19.1, 'carmen'); f.bubble(19.4, 22.6, 1385, 340, '¡Era la mía!');
+    f.say(19, 'Ganar un duelo da <b>2 puntos</b>. Si hay empate, <b>1</b> para cada uno.');
+    f.throw(20, [1420, 420], [1230, 350], coin('+2'), 23.4); f.arms(22.8, 'carmen', 30);
+    f.say(24, 'Al final, <b>todos contra todos</b>: vale el <b>doble</b>. Ganar la partida da <b>3 más</b>.');
+    f.screen(24.2, 'all'); f.cue(24.2, 'open');
+    f.add('crown', crown, { x: 800, y: 384, s: 0.01, o: 0 });
+    f.show(26.2, 'crown'); f.arms(26.2, 'nuria', 155); f.cue(26.2, 'good'); f.confetti(26.2);
+  },
 };
 
 const made = {};

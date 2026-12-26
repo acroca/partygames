@@ -203,7 +203,7 @@ export function startTv(code, fresh) {
     const el = $('#voted');
     if (el) {
       const v = VIEWS[g.game].voted(g), few = v[0] && v[2].length && v[2].length <= 3;
-      el.textContent = few ? (v[2].length === 1 ? 'Falta ' : 'Faltan ') + names(v[2].map((id) => nameOf(g, id))) + '.' : 'Han votado ' + v[0] + ' de ' + v[1] + '.';
+      el.textContent = few ? (v[2].length === 1 ? 'Falta ' : 'Faltan ') + names(v[2].map((id) => nameOf(g, id))) + '.' : 'Han ' + (v[3] || 'votado') + ' ' + v[0] + ' de ' + v[1] + '.';
     }
     const foot = $('#director');
     if (foot) foot.textContent = hostName();

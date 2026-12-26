@@ -53,3 +53,5 @@ export function ballot(question, a, b, more) {
 export function roster(question, people) {
   return '<main class="roster"><h1>' + question + '</h1><div>' + people.map((p) => '<button' + act({ who: p[0] }) + '>' + face(p[5]) + '<span>' + esc(p[1]) + '</span></button>').join('') + '</div></main>';
 }
+// Varias respuestas escritas por la gente, una por fila.
+export const choices = (question, opts) => '<main class="roster choices"><h1>' + question + '</h1><div>' + opts.map((o) => '<button' + act({ who: o[0] }) + '><span>' + esc(o[1]) + '</span></button>').join('') + '</div></main>';

@@ -9,6 +9,8 @@ import * as M from '../src/games/minoria.js';
 import * as D from '../src/games/disimula.js';
 import * as A from '../src/games/apuestas.js';
 import * as B from '../src/games/regata.js';
+import * as I from '../src/games/ingenio.js';
+import { PROMPTS, SPARES } from '../src/games/ingenio.data.js';
 import { movie } from '../src/views/films.js';
 import { EFFECTS } from '../src/sound.js';
 
@@ -220,6 +222,70 @@ test('regata: llegar tarde a una palada no castiga la siguiente, pero aporrear s
   assert.deepEqual(t.last.ids.slice().sort(), [b, c, d].sort());
 });
 
+test('ingenio: parejas, votos sin los autores, puntos y ronda final doble', () => {
+  const s = setup('ingenio', 6), r = s.g.r;
+  assert.deepEqual(r.groups.map((t) => t.ids.length), [2, 2, 2]);
+  s.g.order.forEach((id) => assert.equal(s.act(id, { text: '  Un   pato ' + id + ' ' }), true));
+  assert.equal(r.texts.p0, 'Un pato p0');
+  assert.equal(s.act('p0', { text: 'otra' }), false);
+  assert.equal(R.tick(s.g, s.now + 1, rnd), true, 'se cierra cuando contestan todos');
+  assert.equal(s.g.step, 'vote');
+  const [a, b] = r.groups[0].ids, rest = s.g.order.filter((id) => id !== a && id !== b);
+  assert.equal(s.act(a, { opt: 'b' }), false, 'los autores no votan');
+  assert.equal(R.publicState(s.g).x.pts, null);
+  rest.forEach((id, i) => assert.equal(s.act(id, { opt: i ? 'b' : 'a' }), true));
+  assert.equal(R.tick(s.g, s.now + 2, rnd), true);
+  assert.deepEqual(r.result.win, [b]);
+  assert.deepEqual([s.g.players[a].score, s.g.players[b].score], [0, 2]);
+  s.to('vote'); s.to('result'); s.to('vote'); s.to('result'); s.to('score');
+  while (!I.last(s.g)) { s.to('write'); if (I.last(s.g)) break; s.to('vote'); s.to('result'); s.to('vote'); s.to('result'); s.to('vote'); s.to('result'); s.to('score'); }
+  assert.equal(r.groups.length, 1); assert.equal(r.groups[0].ids.length, 6);
+  s.g.order.forEach((id) => s.act(id, { text: id }));
+  s.to('vote');
+  assert.equal(s.act('p0', { who: 'p0' }), false, 'nadie vota lo suyo');
+  ['p1', 'p2', 'p3'].forEach((id) => assert.equal(s.act(id, { who: 'p0' }), true));
+  const before = s.g.players.p0.score;
+  s.to('result'); assert.equal(s.g.players.p0.score, before + 4);
+  s.to('end');
+});
+
+test('ingenio: lo escrito a medias vale, el comodín vale la mitad y no hay respuestas vacías', () => {
+  const s = setup('ingenio', 4), r = s.g.r, [a, b] = r.groups[0].ids, [c, d] = r.groups[1].ids;
+  assert.equal(s.act(a, { draft: 'Un moco a med' }), false);
+  assert.equal(s.act(b, { text: '   ' }), false);
+  assert.equal(s.act(b, { auto: 1 }), true);
+  assert.equal(R.publicState(s.g).players.filter((p) => p[4]).length, 1);
+  s.act(c, { text: 'x'.repeat(200) });
+  s.to('vote');
+  assert.equal(r.texts[a], 'Un moco a med'); assert.ok(SPARES.includes(r.texts[b])); assert.ok(r.texts[d]);
+  assert.equal(r.texts[c].length, I.MAX);
+  s.act(c, { opt: 'b' }); s.act(d, { opt: 'b' }); s.to('result');
+  assert.equal(s.g.players[b].score, 1);
+  s.to('vote'); s.act(a, { opt: 'a' }); s.act(b, { opt: 'b' }); s.to('result');
+  assert.deepEqual([s.g.players[c].score, s.g.players[d].score], [1, 1 >> 1]);
+});
+
+test('ingenio: con 3 votan todos lo de los demás; con mucha gente no se eterniza; quien se fue no juega', () => {
+  const s = setup('ingenio', 3);
+  assert.equal(s.g.r.groups.length, 1); s.to('vote');
+  assert.equal(I.voters(s.g).length, 3);
+  for (const n of [5, 13, 24, 40]) {
+    const { g } = setup('ingenio', n, Math.random), sizes = g.r.groups.map((t) => t.ids.length);
+    assert.equal(sizes.reduce((x, y) => x + y), n);
+    assert.ok(Math.min(...sizes) >= 2 && Math.max(...sizes) <= 6 && sizes.length <= 7, sizes.join());
+  }
+  const g = R.newRoom('10001', 'p0', 'ingenio');
+  for (let i = 0; i < 5; i++) R.join(g, 'p' + i, 'J' + i, 'c');
+  R.drop(g, 'p3', 'c', 1); R.drop(g, 'p4', 'c', 100000);
+  R.start(g, 100001, rnd);
+  assert.deepEqual(g.r.cast, ['p0', 'p1', 'p2', 'p4']);
+});
+
+test('ingenio: huecos bien escritos y comodines que caben', () => {
+  PROMPTS.forEach((q) => assert.ok(!/_{5}|[^_]_{1,3}[^_]/.test(q), q));
+  SPARES.forEach((t) => assert.equal(I.clean(t), t));
+});
+
 test('sala: nombres repetidos, salidas, bloqueos y mínimos', () => {
   const g = R.newRoom('10001', 'x', 'minoria');
   assert.equal(R.join(g, 'x', ' Ana ').name, 'Ana');
@@ -356,6 +422,9 @@ test('contenido: hay de sobra, sin repetidos, se lee desde el sofá y es apto de
     minoria: [QUESTIONS, QUESTIONS.reduce((all, q) => all.concat(q), []), 7, 27],
     disimula: [SCENES, SCENES, D.ROUNDS, 48],
     apuestas: [DUELS, DUELS.map((d) => d[0]), A.rounds(10), 58],
+    // Con 12 personas: dos rondas de seis duelos y dos grupos en la última.
+    ingenio: [PROMPTS, PROMPTS, 14, 75],
+    comodines: [SPARES, SPARES, 2, I.MAX],
   };
   const adult = /\b(vino|cerveza|copas?|alcohol|borrach\w*|resaca|fum\w*|tabaco|cigarr\w*|ex|novi[oa]s?|bes[oa]\w*|sex\w*|desnud\w*|boda|divorcio|hipoteca|funeral|misa|muert\w*|matar|pistola|sangre|lotería|gasolina|tatuaje|idiota|tont[oa]s? del|culo|mierda)\b/i;
   for (const id in sets) {
